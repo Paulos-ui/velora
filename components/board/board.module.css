@@ -1,0 +1,90 @@
+.board { --cell: clamp(15px, 1.35vw, 20px); }
+
+.head {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) repeat(2, calc(var(--cell) * 4 + 2.6rem)) calc(var(--cell) * 7 + 1rem);
+  gap: 1rem;
+  padding: 0 1rem 0.6rem;
+  font: 500 0.68rem/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  border-bottom: 1px solid var(--color-flap-edge);
+}
+
+.list { list-style: none; margin: 0; padding: 0; }
+.row { border-bottom: 1px solid var(--color-flap-edge); }
+
+.rowButton {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) repeat(2, calc(var(--cell) * 4 + 2.6rem)) calc(var(--cell) * 7 + 1rem);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  font-size: var(--cell);
+  transition: background-color 180ms var(--ease-out-soft);
+}
+.rowButton:hover { background: rgb(239 233 220 / 0.035); }
+
+.venueCell { font-size: 1rem; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  height: 1.6rem;
+  padding: 0 0.55rem;
+  font: 600 0.66rem/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  color: var(--color-muted);
+}
+/* Solid = you can trade it here. Outlined = odds for comparison, opens the venue. */
+.badge[data-tradable="true"] { background: var(--color-bone); color: var(--color-board); border-color: var(--color-bone); }
+
+.question { min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; font-size: 1rem; }
+.eventTitle { font-weight: 550; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.label { color: var(--color-yes-text); font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { color: var(--color-muted); font-size: 0.72rem; }
+
+.price { display: inline-flex; align-items: center; gap: 0.5rem; }
+.side { font: 500 0.62rem/1 var(--font-mono); letter-spacing: 0.1em; color: var(--color-muted); width: 1.6rem; }
+.departs { justify-self: end; }
+
+.health { display: flex; flex-wrap: wrap; gap: 1.25rem; padding: 0.8rem 1rem; font: 500 0.7rem/1.2 var(--font-mono); letter-spacing: 0.06em; color: var(--color-muted); text-transform: uppercase; }
+.dot { display: inline-block; width: 0.45rem; height: 0.45rem; border-radius: 50%; margin-right: 0.45rem; background: var(--color-accent); vertical-align: 0.05rem; }
+.dot[data-ok="false"] { background: transparent; box-shadow: inset 0 0 0 1px var(--color-muted); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 1rem 1rem; }
+.filter {
+  height: 2.2rem;
+  padding: 0 0.9rem;
+  font: 500 0.72rem/1 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid var(--color-flap-edge);
+  background: transparent;
+  color: var(--color-muted);
+}
+.filter[aria-pressed="true"] { background: var(--color-bone); color: var(--color-board); border-color: var(--color-bone); }
+
+.empty { padding: 3rem 1rem; color: var(--color-muted); font-family: var(--font-mono); font-size: 0.8rem; }
+
+@media (max-width: 860px) {
+  .head { display: none; }
+  .rowButton {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "venue departs" "question question" "yes no";
+    row-gap: 0.6rem;
+    font-size: 15px;
+  }
+  .venueCell { grid-area: venue; }
+  .question { grid-area: question; }
+  .yes { grid-area: yes; }
+  .no { grid-area: no; justify-self: end; }
+  .departs { grid-area: departs; }
+}

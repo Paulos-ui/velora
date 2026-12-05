@@ -1,0 +1,45 @@
+.run { display: inline-flex; gap: 0.08em; perspective: 400px; }
+
+.cell {
+  position: relative;
+  display: inline-block;
+  width: 0.78em;
+  height: 1.18em;
+  font-family: var(--font-mono);
+  font-variation-settings: "wdth" 85;
+  font-weight: 500;
+  line-height: 1.18em;
+  color: var(--color-bone);
+  background: var(--color-flap);
+  border-radius: 0.08em;
+  box-shadow: inset 0 0 0 1px var(--color-flap-edge);
+}
+.cell[data-tone="yes"] { color: var(--color-yes-text); }
+.cell[data-tone="no"] { color: var(--color-no); }
+.cell[data-tone="tick"] { color: var(--color-tick); }
+
+/* Each half clips one half of the glyph. The hinge is the 1px seam between them. */
+.top,
+.bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--color-flap);
+  backface-visibility: hidden;
+}
+.top { top: 0; border-radius: 0.08em 0.08em 0 0; border-bottom: 1px solid rgb(0 0 0 / 0.55); }
+.bottom { bottom: 0; border-radius: 0 0 0.08em 0.08em; }
+.top > span,
+.bottom > span { position: absolute; left: 0; right: 0; height: 200%; text-align: center; }
+.top > span { top: 0; }
+.bottom > span { bottom: 0; }
+
+.flipTop { transform-origin: 50% 100%; animation: flip-top calc(var(--flap-step) / 2) var(--ease-flap) forwards; z-index: 2; }
+.flipBottom { transform-origin: 50% 0; transform: rotateX(90deg); animation: flip-bottom calc(var(--flap-step) / 2) var(--ease-flap) calc(var(--flap-step) / 2) forwards; z-index: 2; }
+
+@keyframes flip-top { to { transform: rotateX(-90deg); } }
+@keyframes flip-bottom { to { transform: rotateX(0deg); } }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,0 +1,24 @@
+node_modules/
+.next/
+.velora/
+.env*
+!.env.example
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Local working notes and review captures (kept on disk, not published)
+research/
+docs/
+ARCHITECTURE.md
+BUILD_STATE.md
+DESIGN_REFERENCE_ANALYSIS.md
+DESIGN_SYSTEM.md
+HACKATHON_BRIEF.md
+IMPLEMENTATION_MATRIX.md
+INTEGRATIONS.md
+KNOWN_LIMITATIONS.md
+PRODUCT_UNDERSTANDING.md
+RELEASE_CHECKLIST.md
+SETUP_KEYS.md
+TEST_REPORT.md

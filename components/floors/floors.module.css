@@ -1,0 +1,42 @@
+/* Floors sits on bone paper: the calm side of Velora. The ticket stays a dark board card. */
+.page { min-height: 100vh; background: var(--color-bone); color: var(--color-board); padding: 7rem max(1.25rem, calc((100vw - 1320px) / 2)) 4rem; display: grid; gap: 3rem; }
+.head { display: grid; gap: 1.2rem; max-width: 980px; }
+.kicker { font: 600 0.72rem/1 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted-ink); }
+.title { font: 800 clamp(3rem, 8vw, 7.4rem)/0.86 var(--font-display); font-variation-settings: "wdth" 58; text-transform: uppercase; letter-spacing: -0.015em; }
+.lead { max-width: 60ch; font-size: 1.08rem; line-height: 1.6; color: #2b2925; }
+.lead b { font-weight: 700; }
+.state { font: 500 0.85rem/1.6 var(--font-mono); color: var(--color-muted-ink); }
+.desk { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 2rem; align-items: start; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+.card { display: grid; gap: 1rem; text-align: left; padding: 1.2rem; background: #f4f8f2; border: 1px solid rgba(7, 17, 13, 0.14); transition: border-color 160ms, transform 220ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -18px rgba(7, 17, 13, 0.5); }
+.card[aria-pressed="true"] { border-color: var(--color-board); box-shadow: inset 0 0 0 1px var(--color-board), 0 10px 24px -18px rgba(7, 17, 13, 0.5); }
+.cardTop { display: flex; justify-content: space-between; font: 600 0.66rem/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted-ink); }
+.kind { padding: 0.3rem 0.45rem; color: #fff; background: var(--color-no-ink); }
+.card[data-kind="ceiling"] .kind { background: var(--color-yes-ink); }
+.cardName { font: 800 1.6rem/1 var(--font-display); font-variation-settings: "wdth" 70; text-transform: uppercase; }
+.strike { display: grid; gap: 0.25rem; font-size: 0.86rem; color: var(--color-muted-ink); }
+.strike b { color: var(--color-board); font: 700 1.05rem/1 var(--font-mono); }
+.compare { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid rgba(7, 17, 13, 0.14); padding-top: 0.9rem; }
+.compare span { display: grid; gap: 0.35rem; }
+.compare i { font: normal 500 0.62rem/1 var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-muted-ink); }
+.compare b { font: 700 1.9rem/1 var(--font-mono); }
+.edge { font: 600 0.7rem/1.3 var(--font-mono); letter-spacing: 0.04em; color: var(--color-yes-ink); }
+.edge[data-rich] { color: var(--color-no-ink); }
+.ticket { position: sticky; top: 5.5rem; color: var(--color-bone); }
+.method { max-width: 80ch; display: grid; gap: 0.7rem; padding-top: 2rem; border-top: 1px solid rgba(7, 17, 13, 0.16); }
+.method h2, .receipts h2 { font: 600 0.72rem/1 var(--font-mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-muted-ink); }
+.method p { font: 500 0.86rem/1.7 var(--font-mono); color: #2b2925; }
+.receipts { display: grid; gap: 1rem; }
+.receipts ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; list-style: none; padding: 0; }
+.receipt { padding: 1.1rem; border: 1px dashed rgba(7, 17, 13, 0.35); display: grid; gap: 0.8rem; background: #f6faf4; }
+.receiptName { font: 700 0.95rem/1.3 var(--font-mono); }
+.receipt dl { display: grid; gap: 0.4rem; margin: 0; }
+.receipt dl div { display: flex; justify-content: space-between; font-size: 0.84rem; }
+.receipt dt { color: var(--color-muted-ink); }
+.receipt dd { margin: 0; font-weight: 600; }
+.verdict { font: 600 0.68rem/1.3 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-yes-ink); }
+.verdict[data-agree="false"] { color: var(--color-no-ink); }
+.attribution { font: 500 0.68rem/1.5 var(--font-mono); color: var(--color-muted-ink); }
+.attribution a { color: var(--color-board); text-decoration: underline; }
+@media (max-width: 1000px) { .desk { grid-template-columns: 1fr; } .ticket { position: static; } }

@@ -1,0 +1,251 @@
+<p align="center">
+  <img src="app/icon.svg" width="56" alt="Velora" />
+</p>
+
+<h1 align="center">velora</h1>
+
+<p align="center"><b>Trade what happens next, on Solana, from your own wallet.</b></p>
+
+<p align="center">
+  Velora's own prediction markets · Jupiter perps · price floors · Vee, a guide that never signs
+</p>
+
+---
+
+Velora is a trading app on **Solana mainnet** with three ways to take a view on the future:
+
+- **Markets.** Yes-or-no questions that Velora writes, seeds and resolves on-chain.
+- **Perps.** Long or short SOL, ETH and BTC on Jupiter.
+- **Floors.** Markets that pay out if a price falls, priced against CoinGecko volatility.
+
+People sign in with Google, email, X or the wallet they already use. Velora builds each transaction and the person's own wallet signs it. Velora never holds a key or a dollar.
+
+## Contents
+
+- [Why Velora](#why-velora)
+- [What's inside](#whats-inside)
+- [How a trade moves](#how-a-trade-moves)
+- [Running the markets (admin)](#running-the-markets-admin)
+- [Meet Vee](#meet-vee)
+- [Architecture](#architecture)
+- [Run it locally](#run-it-locally)
+- [Environment](#environment)
+- [Deploy to Vercel](#deploy-to-vercel)
+- [Testing and verification](#testing-and-verification)
+- [Safety limits](#safety-limits)
+- [Limitations](#limitations)
+- [Credits](#credits)
+
+## Why Velora
+
+Most people never try a prediction market. The idea is simple; the details are not. Who decides the outcome? What source do they use? What do I lose if I'm wrong? On most venues those answers are buried.
+
+Velora puts them first:
+
+| Problem | What Velora does |
+| --- | --- |
+| Unclear resolution | Every market states **how it resolves** on its page before anyone trades. |
+| Questions written for traders, not people | Velora writes its own questions, in plain words, across seven categories: crypto, politics, sports, economy, tech, culture and world. |
+| Wallet setup scares newcomers | Privy gives social logins an embedded Solana wallet. The user can export it at any time. |
+| "Is this price fair?" | Floors show a **fair price** next to the market price, from CoinGecko's 30-day volatility. |
+| Leverage hides its risk | The perps ticket draws the **liquidation line** on the chart before you sign. |
+| Help that oversteps | Vee explains and drafts, and has no way to sign anything. |
+
+## What's inside
+
+| Surface | Route | What it does |
+| --- | --- | --- |
+| Landing | `/` | Live markets in the hero, how a trade works in three panels, perps, settlement receipts, FAQ and newsletter. |
+| Markets | `/markets` | Every open Velora market, filterable by category, with live PREDICT prices. |
+| Market page | `/markets/predict/[id]` | Question, description, resolution source, close time and a live quote ticket with a price-impact guard. |
+| Perps | `/perps/SOL` · `ETH` · `BTC` | CoinGecko candles, long or short at 1.1–50× leverage, a liquidation preview, open positions with PnL and one-click close. |
+| Floors | `/floors` | Downside markets on SOL, ETH and BTC, each with a fair price. Settled floors show a receipt: CoinGecko's price at expiry beside the on-chain result. |
+| Portfolio | `/portfolio` | USDC, PREDICT shares at live prices, perps equity and a trade journal. |
+| Admin | `/admin` | Create, seed and resolve markets. Admin wallets only. |
+| Docs · Blog | `/about` · `/blog` | How Velora works, its architecture and sources, and product notes. |
+| Legal | `/terms` · `/privacy` | Plain-language terms and privacy policy. |
+
+## How a trade moves
+
+```
+ you                 Velora server                    Solana mainnet
+  │  pick side+stake      │                                 │
+  │──────────────────────▶│ check session + wallet owner    │
+  │                       │ build unsigned v0 transaction   │
+  │                       │ simulate ──────────────────────▶│
+  │◀──────────────────────│ ticket: shares, fees, impact    │
+  │  sign in own wallet   │                                 │
+  │─────────────────────────────────────────── send ───────▶│
+  │                       │ confirm signature, read result ◀│
+  │◀──────────────────────│ receipt + journal entry         │
+```
+
+1. The server checks the request against the signed-in Privy user and confirms the wallet belongs to them.
+2. It builds an unsigned v0 transaction with the user as fee payer and **simulates it on mainnet**. If simulation fails, nothing is sent and the user sees the reason.
+3. The user's wallet signs and sends the transaction.
+4. The server reads the confirmed transaction, checks who signed it and which program it called, and records the result.
+
+Jupiter perps take two steps. The user signs a *request*, then Jupiter's keeper fills it at the oracle price within the slippage limit, or refunds it.
+
+## Running the markets (admin)
+
+Velora's markets live on the PREDICT pm-AMM program (`GV1FMG…N16y`). Anyone can create a market there. The creating wallet becomes the market's **authority**: the only wallet that can resolve it. It also earns half of the 2% trading fee.
+
+Velora shows only markets whose authority is listed in `ADMIN_WALLETS`. Nobody else's market reaches the board.
+
+**To open a market:**
+
+1. Put your Solana wallet address in `ADMIN_WALLETS`, then sign in with that wallet at `/admin`.
+2. Fill in the form:
+   - the question (64 bytes at most, the on-chain limit)
+   - category, close time and how it resolves
+   - an optional description and picture
+   - the starting YES price and the USDC seed liquidity
+3. Velora builds one transaction that creates the market and deposits the seed. Your wallet signs it.
+4. Once it confirms, the market appears on the board with its category, description and resolution source. Those details are stored in Supabase.
+
+**To resolve:** after the close, choose **Resolve YES** or **Resolve NO** on `/admin`. Your wallet signs the resolution, it's recorded on-chain, and holders of the winning side can redeem.
+
+**Floors from the same form:** name a market like `SOL -5% by Dec 31 16:00 UTC` and it also appears on `/floors`, priced against CoinGecko.
+
+> Seed liquidity is real USDC. On a pm-AMM, liquidity providers typically get back about half of the seed by the close. That is the cost of making a market.
+
+## Meet Vee
+
+Vee is the small green bot in the corner of every page. It answers from the same live data the app uses:
+
+| Tool | What Vee can do |
+| --- | --- |
+| `search_markets` | Find open Velora markets by topic or category. |
+| `get_price` · `get_candles` | Spot price, 24-hour change and recent candles from CoinGecko. |
+| `quote_floors` | Compare floor prices with their fair value. |
+| `get_perp_positions` | Read the signed-in user's open Jupiter positions. |
+| `token_safety` | Check a Solana token's mint and freeze authority, holders and trust signals. |
+| `prepare_ticket` | Draft a market or perps ticket that opens on screen, pre-filled, for the user to review. |
+
+Vee has no signing tool and no access to keys. It runs on any OpenAI-compatible provider (OpenAI, OpenRouter or Groq), rate-limited per user. It answers in short, plain sentences and says where each number came from.
+
+## Architecture
+
+```
+app/                 Next.js App Router pages and API routes
+  api/admin/*        create · resolve · confirm markets (admin wallets only)
+  api/predict/*      quote · order · confirm market trades
+  api/perps/*        prices · order · confirm · positions (Jupiter)
+  api/vee            Vee's tool-calling loop
+components/          UI: board, tickets, perps terminal, admin desk, Vee
+integrations/        PREDICT SDK, Jupiter perps (encoded from the on-chain IDL),
+                     CoinGecko, Solana RPC, transaction status
+services/            board assembly, floors pricing, Vee's tools
+engines/             pure maths: amounts, floor fair value
+lib/server/          Privy session, admin check, Supabase, rate limits
+supabase/migrations  schema with row-level security on every table
+proxy.ts             serves the app host at its root when NEXT_PUBLIC_LAUNCH_URL is set
+```
+
+**Data sources:**
+
+| Source | Used for |
+| --- | --- |
+| **PREDICT pm-AMM** | Market accounts, prices and quotes, read straight from the program. Trades, market creation and resolution are user-signed instructions. |
+| **Jupiter Perpetuals** (`PERPHj…QJu`) | Position and request PDAs, plus the increase and decrease market requests. Positions are decoded from their accounts. |
+| **CoinGecko** | `/coins/{id}/ohlc` for candles, `/coins/{id}/market_chart/range` for volatility and settlement prices, `/simple/price` for spot, and `/onchain/.../tokens/{mint}/info` for token safety. Responses are cached in Redis, so one fetch serves every visitor. |
+| **Supabase** | Market metadata, profiles, trade journal, newsletter. |
+| **Upstash Redis** | Rate limits and shared caches. |
+
+**Stack:** Next.js 16 (App Router, Turbopack), React 19, strict TypeScript, CSS modules, Privy, `@solana/web3.js` and `@solana/kit`, `@pm-amm/sdk`, TradingView Lightweight Charts, GSAP, Supabase, Upstash and zod.
+
+## Run it locally
+
+Requires Node.js 20 or newer.
+
+```bash
+git clone https://github.com/Paulos-ui/velora.git
+cd velora
+npm ci
+cp .env.example .env.local     # fill in the keys you have
+npm run dev                    # http://127.0.0.1:3000
+```
+
+With no keys at all you still get the landing page, markets read from PREDICT, the perps charts and floors. CoinGecko falls back to its public tier, which is rate-limited.
+
+Sign-in, trading, the admin desk, Vee and the journal switch on as you add their keys.
+
+## Environment
+
+Names only. Values go in `.env.local`, which git ignores, or in Vercel's environment settings.
+
+| Variable | Needed for |
+| --- | --- |
+| `NEXT_PUBLIC_PRIVY_APP_ID`, `PRIVY_APP_SECRET` | Sign-in and embedded wallets |
+| `ADMIN_WALLETS` | Who can create and resolve markets (comma-separated addresses) |
+| `COINGECKO_DEMO_API_KEY` or `COINGECKO_PRO_API_KEY` | Prices, candles, volatility, token safety |
+| `SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_WS_URL` | Mainnet RPC; a paid provider such as Helius is strongly recommended |
+| `JUPITER_API_KEY` | Jupiter API (swap routing, from portal.jup.ag) |
+| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Market metadata, profiles, journal, newsletter |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Rate limits and caching. Required on Vercel, where limits fail closed without it. |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | Vee (`openai`, `openrouter` or `groq`) |
+| `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_LAUNCH_URL` | Public origin, and where "Launch app" points |
+
+**Privy dashboard settings:**
+
+- Enable the login methods you want: email, Google, X, Telegram and wallets.
+- Turn on Solana embedded wallets.
+- Add every origin you serve from, for example `http://127.0.0.1:3000` and your Vercel domain, under allowed origins.
+
+**Supabase:** run every file in `supabase/migrations` in name order. Each table has row-level security on, and only the server's service role reads or writes.
+
+## Deploy to Vercel
+
+1. Import the GitHub repository in Vercel. The framework preset is detected as Next.js.
+2. Add the Supabase and Upstash integrations, or paste their variables by hand. Add the remaining variables from the table above.
+3. Run the Supabase migrations against the production database.
+4. Deploy, then add the production domain to Privy's allowed origins.
+5. Sign in at `/admin` with an admin wallet and open the first market.
+
+## Testing and verification
+
+```bash
+npm test             # unit tests: floor pricing, amounts, formatting
+npm run check        # TypeScript, strict
+npm run build        # production build
+```
+
+**Checked against mainnet:**
+
+| Check | How | Result |
+| --- | --- | --- |
+| Perps position PDAs | `node scripts/verify-perps-pda.mjs` | 25 of 25 live accounts match. |
+| Perps request PDAs | `node scripts/verify-perps-request-pda.mjs` | 40 of 40 live accounts match. |
+| Perps open long and short | `scripts/smoke-perps.mts` (simulation only) | Both succeed, about 91k compute units each. |
+| PREDICT quotes | Live pm-AMM accounts | Program and genesis checks pass before any quote. |
+
+**Not yet run end to end with real funds:** a signed market buy, market creation and resolution from `/admin`, and a signed perps open and close. Each needs a funded wallet and live keys.
+
+## Safety limits
+
+- **Per-trade caps:** $1,000 per market trade and per perps collateral. Perps leverage is capped at 50×.
+- **Price impact:** market orders above 25% price impact are refused, with a warning from 5%.
+- **Admin:** market seeding is capped at $50,000 per market, and admin routes need both a session and a wallet on the allow-list.
+- **Every write route:** requires a Privy session and checks that the wallet belongs to the user. Per-user rate limits run in Redis.
+- **Vee:** can only prepare tickets.
+
+See [SECURITY.md](SECURITY.md) for the full model.
+
+## Limitations
+
+- PREDICT is unaudited and upgradeable. Velora's admin wallet resolves Velora's markets, so traders trust Velora's resolution against the stated source.
+- New markets are only as deep as their seed liquidity.
+- Liquidation prices are estimates before borrow fees; the real level sits slightly closer to entry.
+- A floor's strike is Velora's reading of the market's name against CoinGecko's price at open.
+- Prediction markets and leveraged perps are high-risk. Nothing here is financial advice.
+
+## Credits
+
+- Price data by [CoinGecko](https://www.coingecko.com/).
+- Markets on the PREDICT pm-AMM; perps on [Jupiter](https://jup.ag/).
+- Sign-in by [Privy](https://www.privy.io/).
+- Charts by [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/).
+- Fonts: Anybody, Martian Mono and Geist, under the SIL Open Font License (`public/fonts`).
+
+Built by [@Paulos-ui](https://github.com/Paulos-ui). Follow [@veloraApp](https://x.com/veloraApp) on X.
