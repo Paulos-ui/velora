@@ -14,7 +14,9 @@ import { ProfileProvider, SetupChecklist } from "@/components/account/account";
 export function Providers({ children, appId }: { children: React.ReactNode; appId: string | null }) {
   const config = useMemo(() => {
     const origin = typeof window === "undefined" ? "http://127.0.0.1:3000" : window.location.origin;
-    const ws = process.env.NEXT_PUBLIC_SOLANA_WS_URL || "wss://api.mainnet-beta.solana.com";
+    const configuredWs = process.env.NEXT_PUBLIC_SOLANA_WS_URL?.trim() ?? "";
+    // Only a full ws(s):// address is usable; anything else falls back to the public mainnet socket.
+    const ws = /^wss?:\/\/[^\s]+$/.test(configuredWs) ? configuredWs : "wss://api.mainnet-beta.solana.com";
     return {
       loginMethods: ["google", "email", "twitter", "telegram", "wallet"] as ("google" | "email" | "twitter" | "telegram" | "wallet")[],
       appearance: {
