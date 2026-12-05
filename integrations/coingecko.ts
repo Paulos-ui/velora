@@ -14,8 +14,8 @@ type Snapshot = {items:z.infer<typeof marketSchema>; retrievedAt:string};
 let latest: Snapshot | undefined;
 
 export async function marketSnapshot() {
-  const pro = process.env.COINGECKO_PRO_API_KEY;
-  const demo = process.env.COINGECKO_DEMO_API_KEY;
+  const pro = process.env.COINGECKO_PRO_API_KEY?.trim();
+  const demo = process.env.COINGECKO_DEMO_API_KEY?.trim();
   if (!pro && !demo) return {available:false as const,reason:"Configure a CoinGecko API key to load real prices."};
 
   let redis: Redis | undefined;
@@ -32,10 +32,16 @@ export async function marketSnapshot() {
   const url = new URL("https://"+host+"/api/v3/coins/markets");
   url.search = new URLSearchParams({vs_currency:"usd",ids:"solana,usd-coin,bitcoin,ethereum",sparkline:"false"}).toString();
   try {
-    const response = await fetch(url,{
+    let response = await fetch(url,{
       headers:{[pro?"x-cg-pro-api-key":"x-cg-demo-api-key"]:(pro ?? demo)!},
       signal:AbortSignal.timeout(8_000),cache:"no-store",
     });
+    // A rejected key should not take prices down: retry once on the keyless public tier.
+    if (response.status === 401 || response.status === 403) {
+      const publicUrl = new URL("https://api.coingecko.com/api/v3/coins/markets");
+      publicUrl.search = url.search;
+      response = await fetch(publicUrl,{signal:AbortSignal.timeout(8_000),cache:"no-store"});
+    }
     if (!response.ok) throw new Error("CoinGecko returned HTTP "+response.status+".");
     const items = marketSchema.parse(await response.json());
     latest = {items,retrievedAt:new Date().toISOString()};

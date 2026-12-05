@@ -9,8 +9,8 @@ import { Redis } from "@upstash/redis";
  * "On-chain data provided by GeckoTerminal".
  */
 function endpoint() {
-  const pro = process.env.COINGECKO_PRO_API_KEY;
-  const demo = process.env.COINGECKO_DEMO_API_KEY;
+  const pro = process.env.COINGECKO_PRO_API_KEY?.trim();
+  const demo = process.env.COINGECKO_DEMO_API_KEY?.trim();
   if (pro) return { base: "https://pro-api.coingecko.com/api/v3", header: "x-cg-pro-api-key", key: pro, plan: "pro" as const };
   if (demo) return { base: "https://api.coingecko.com/api/v3", header: "x-cg-demo-api-key", key: demo, plan: "demo" as const };
   // Keyless public tier: same data, tight rate limits. Cached responses keep it usable for development.
@@ -56,6 +56,13 @@ async function cg<T>(path: string, params: Record<string, string>, schema: z.Zod
   } catch (error) {
     if (hit && Date.now() - hit.at < STALE_MS) return schema.parse(hit.value);
     throw error;
+  }
+  // A rejected key should not take prices down: retry once on the keyless public tier.
+  if ((response.status === 401 || response.status === 403) && api.key) {
+    console.warn("CoinGecko rejected the configured API key; using the public tier");
+    const publicUrl = new URL("https://api.coingecko.com/api/v3" + path);
+    publicUrl.search = url.search;
+    response = await fetch(publicUrl, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
   }
   if (!response.ok && hit && Date.now() - hit.at < STALE_MS) return schema.parse(hit.value);
   if (response.status === 429) throw new Error("CoinGecko rate limit reached; retry shortly.");
