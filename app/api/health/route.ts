@@ -1,3 +1,5 @@
+import { hasRedis } from "@/lib/server/redis-env";
+
 // Reports which integrations are configured (booleans only, never values).
 export function GET() {
   const has = (...keys: string[]) => keys.every((k) => Boolean(process.env[k]));
@@ -11,7 +13,7 @@ export function GET() {
         admins: has("ADMIN_WALLETS"),
         rpc: has("SOLANA_RPC_URL"),
         supabase: has("NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"),
-        redis: has("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"),
+        redis: hasRedis(),
         ai: has("AI_PROVIDER", "AI_API_KEY", "AI_MODEL"),
       },
     },
