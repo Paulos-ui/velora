@@ -17,6 +17,45 @@ function endpoint() {
   return { base: "https://api.coingecko.com/api/v3", header: null, key: null, plan: "public" as const };
 }
 
+const hosts = {
+  pro: { base: "https://pro-api.coingecko.com/api/v3", header: "x-cg-pro-api-key" },
+  demo: { base: "https://api.coingecko.com/api/v3", header: "x-cg-demo-api-key" },
+} as const;
+/** The plan the configured key actually works with, learned from CoinGecko's answers. */
+let workingPlan: "pro" | "demo" | "public" | undefined;
+
+/**
+ * Calls CoinGecko with the configured key. A key saved under the wrong plan name (a Pro key in the
+ * Demo slot, or the reverse) is retried on the other host; a rejected key falls back to the public
+ * tier so prices stay up. The plan that works is remembered for later calls.
+ */
+export async function coingeckoFetch(path: string, search: string, timeoutMs: number): Promise<Response> {
+  const api = endpoint();
+  const plans: ("pro" | "demo" | "public")[] = !api.key
+    ? ["public"]
+    : workingPlan
+      ? [workingPlan]
+      : api.plan === "pro"
+        ? ["pro", "demo", "public"]
+        : ["demo", "pro", "public"];
+  let response: Response | undefined;
+  for (const plan of plans) {
+    const url = new URL((plan === "pro" ? hosts.pro.base : hosts.demo.base) + path);
+    url.search = search;
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (plan !== "public" && api.key) headers[hosts[plan].header] = api.key;
+    response = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+    if (![400, 401, 403].includes(response.status)) {
+      if (response.ok && workingPlan !== plan) {
+        if (plan !== api.plan) console.warn("CoinGecko key works on the " + plan + " plan, not " + api.plan + "; set the matching variable name");
+        workingPlan = plan;
+      }
+      return response;
+    }
+  }
+  return response!;
+}
+
 /** True whenever CoinGecko can be called (keyed or the public tier). */
 export const coingeckoConfigured = () => true;
 export const coingeckoPlan = () => endpoint().plan;
@@ -48,21 +87,10 @@ async function cg<T>(path: string, params: Record<string, string>, schema: z.Zod
 
   let response: Response;
   try {
-    response = await fetch(url, {
-      headers: api.header && api.key ? { [api.header]: api.key, Accept: "application/json" } : { Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
-    });
+    response = await coingeckoFetch(path, url.search, 10_000);
   } catch (error) {
     if (hit && Date.now() - hit.at < STALE_MS) return schema.parse(hit.value);
     throw error;
-  }
-  // A rejected key should not take prices down: retry once on the keyless public tier.
-  if ((response.status === 401 || response.status === 403) && api.key) {
-    console.warn("CoinGecko rejected the configured API key; using the public tier");
-    const publicUrl = new URL("https://api.coingecko.com/api/v3" + path);
-    publicUrl.search = url.search;
-    response = await fetch(publicUrl, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
   }
   if (!response.ok && hit && Date.now() - hit.at < STALE_MS) return schema.parse(hit.value);
   if (response.status === 429) throw new Error("CoinGecko rate limit reached; retry shortly.");

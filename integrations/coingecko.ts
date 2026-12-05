@@ -1,5 +1,6 @@
 import "server-only";
 import { hasRedis } from "@/lib/server/redis-env";
+import { coingeckoFetch } from "@/integrations/coingecko-data";
 import { z } from "zod";
 import Decimal from "decimal.js";
 import { Redis } from "@upstash/redis";
@@ -32,16 +33,7 @@ export async function marketSnapshot() {
   const url = new URL("https://"+host+"/api/v3/coins/markets");
   url.search = new URLSearchParams({vs_currency:"usd",ids:"solana,usd-coin,bitcoin,ethereum",sparkline:"false"}).toString();
   try {
-    let response = await fetch(url,{
-      headers:{[pro?"x-cg-pro-api-key":"x-cg-demo-api-key"]:(pro ?? demo)!},
-      signal:AbortSignal.timeout(8_000),cache:"no-store",
-    });
-    // A rejected key should not take prices down: retry once on the keyless public tier.
-    if (response.status === 401 || response.status === 403) {
-      const publicUrl = new URL("https://api.coingecko.com/api/v3/coins/markets");
-      publicUrl.search = url.search;
-      response = await fetch(publicUrl,{signal:AbortSignal.timeout(8_000),cache:"no-store"});
-    }
+    const response = await coingeckoFetch("/coins/markets", url.search, 8_000);
     if (!response.ok) throw new Error("CoinGecko returned HTTP "+response.status+".");
     const items = marketSchema.parse(await response.json());
     latest = {items,retrievedAt:new Date().toISOString()};
