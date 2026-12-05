@@ -5,18 +5,18 @@ import { adminWallets } from "@/lib/server/admin";
 import { marketMeta } from "@/lib/server/velora-markets";
 
 /**
- * Velora's markets: PREDICT pm-AMM markets on mainnet whose authority is a Velora admin wallet.
- * The chain decides which markets are ours; the database only adds category, picture and description.
+ * Every open PREDICT pm-AMM market on mainnet with USDC collateral and a live price.
+ * Markets created by a Velora admin wallet carry `byVelora`; the database adds category, picture and description.
  */
 export async function predictRows(): Promise<BoardRow[]> {
   const admins = new Set(adminWallets());
-  if (!admins.size) return [];
   const [{ markets }, meta] = await Promise.all([predictMarkets(), marketMeta()]);
   return markets
-    .filter((m) => m.status === "Open" && m.name && admins.has(m.authority))
+    .filter((m) => m.status === "Open" && m.name.length >= 4 && m.price != null)
     .map((m) => {
       const saved = meta.get(m.id);
       const yes = clampPrice(m.price);
+      const byVelora = admins.has(m.authority);
       return {
         venue: "predict" as const,
         id: m.id,
@@ -33,6 +33,8 @@ export async function predictRows(): Promise<BoardRow[]> {
         image: saved?.image_url ?? null,
         description: saved?.description || null,
         resolutionSource: saved?.resolution_source ?? null,
+        byVelora,
+        mints: { yes: m.yesMint, no: m.noMint },
       };
     });
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { MarketPicture } from "@/components/board/market-card";
+import { MarketPicture, sourceLabel } from "@/components/board/market-card";
 import { useLandingBoard } from "@/components/landing/board-context";
 import { appUrl } from "@/lib/app-url";
 import { cents, marketHref } from "@/lib/board/format";
@@ -15,7 +15,12 @@ export function railMarkets(rows: BoardRow[]) {
   const pictures = new Set<string>();
   return rows
     .filter((r) => r.yes != null)
-    .sort((a, b) => Number(Boolean(b.image)) - Number(Boolean(a.image)) || (b.volume?.amount ?? 0) - (a.volume?.amount ?? 0))
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.byVelora)) - Number(Boolean(a.byVelora)) ||
+        Number(Boolean(b.image)) - Number(Boolean(a.image)) ||
+        (b.volume?.amount ?? 0) - (a.volume?.amount ?? 0),
+    )
     .filter((r) => (seen.has(r.eventId) ? false : (seen.add(r.eventId), true)))
     .filter((r) => !r.image || (pictures.has(r.image) ? false : (pictures.add(r.image), true)))
     .slice(0, 14);
@@ -30,7 +35,7 @@ function RailCard({ row, hidden }: { row: BoardRow; hidden?: boolean }) {
       </span>
       <span className={styles.cardBody}>
         <span className={styles.cardVenue}>
-          {categoryLabel[row.category]}
+          {categoryLabel[row.category]} · {sourceLabel(row)}
         </span>
         <span className={styles.cardTitle}>{row.label ? `${row.eventTitle} · ${row.label}` : row.eventTitle}</span>
         <span className={styles.cardOdds}>
@@ -60,8 +65,8 @@ export function Hero() {
           Trade what happens next
         </h1>
         <p className={`${styles.sub} ${styles.rise}`}>
-          Velora's own prediction markets, Jupiter perps and price floors, all on Solana. One sign-in, straight to your own
-          wallet.
+          Prediction markets from Kalshi and Velora&apos;s own, plus Jupiter perps and price floors, all settled on
+          Solana. One sign-in, straight to your own wallet.
         </p>
         <div className={`${styles.actions} ${styles.rise}`}>
           <a href={appUrl()} className={styles.cta}>

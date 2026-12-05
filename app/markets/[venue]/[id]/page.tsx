@@ -86,7 +86,7 @@ export default async function MarketPage({
             </div>
             <div>
               <dt>Resolves by</dt>
-              <dd>{row.resolutionSource ?? "Stated by Velora at close"}</dd>
+              <dd>{row.resolutionSource ?? (row.byVelora ? "Stated by Velora at close" : "The market's creator, on-chain")}</dd>
             </div>
             <div>
               <dt>Board read</dt>
@@ -95,13 +95,26 @@ export default async function MarketPage({
           </dl>
           {row.description && <p className={styles.explain}>{row.description}</p>}
           <p className={styles.explain}>
-            <strong>How this market works.</strong> Each YES or NO share pays $1 USDC if it wins. Velora runs this market on the PREDICT
-            pm-AMM on Solana: you buy shares from the curve, your own wallet signs, and Velora resolves it at close using the source above,
-            recorded on-chain.{" "}
-            <a href={row.url} target="_blank" rel="noreferrer">
-              View the market on Solscan
-            </a>
-            .
+            <strong>How this market works.</strong> Each YES or NO share pays $1 USDC if it wins, and your own wallet signs every trade.{" "}
+            {row.venue === "dflow" ? (
+              <>
+                This is a Kalshi market, tokenised on Solana by DFlow: you buy outcome tokens with USDC and they settle on Solana when
+                Kalshi resolves the question. Buying needs a one-time DFlow Proof identity check.{" "}
+                <a href={row.url} target="_blank" rel="noreferrer">
+                  See the market on Kalshi
+                </a>
+                .
+              </>
+            ) : (
+              <>
+                {row.byVelora ? "Velora created this market" : "This market was created by another builder"} on the PREDICT pm-AMM on Solana:
+                you buy shares from the curve and the creator resolves it at close, recorded on-chain.{" "}
+                <a href={row.url} target="_blank" rel="noreferrer">
+                  View the market on Solscan
+                </a>
+                .
+              </>
+            )}
           </p>
         </article>
         <aside className={styles.desk} aria-label="Trade">

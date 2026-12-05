@@ -144,8 +144,8 @@ const tools: Record<string, Tool> = {
         .parse(raw);
       if (a.kind === "predict") {
         const board = await loadBoard();
-        const row = board.rows.find((r) => r.venue === "predict" && r.id === a.market_id);
-        if (!row) return { error: "That isn't a live PREDICT market. Velora can only prepare tickets for PREDICT markets." };
+        const row = board.rows.find((r) => r.id === a.market_id && r.tradable);
+        if (!row) return { error: "That isn't a live market on the Velora board. Use a market id from the board." };
         if (a.side !== "yes" && a.side !== "no") return { error: "Side must be yes or no." };
         const amount = Math.min(1000, Math.max(1, a.amount_usd ?? 5));
         const ticket: Ticket = { kind: "predict", side: a.side, amount, title: row.eventTitle, href: `${marketHref(row)}?side=${a.side}&amount=${amount}` };

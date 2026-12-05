@@ -80,25 +80,58 @@ export function LiveBoard({
   const { board, error } = source ?? own;
   const now = useNow();
   const [category, setCategory] = useState<Category | "all">("all");
+  const [origin, setOrigin] = useState<"all" | "velora" | "kalshi" | "chain">("all");
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(48);
   const [mode, setMode] = useState(view);
 
-  const rows = useMemo(() => {
-    const list = (board?.rows ?? []).filter((r) => category === "all" || r.category === category);
-    return limit ? list.slice(0, limit) : list;
-  }, [board, category, limit]);
+  const matching = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (board?.rows ?? []).filter(
+      (r) =>
+        (category === "all" || r.category === category) &&
+        (origin === "all" ||
+          (origin === "velora" && r.byVelora) ||
+          (origin === "kalshi" && r.venue === "dflow") ||
+          (origin === "chain" && r.venue === "predict" && !r.byVelora)) &&
+        (!q || `${r.eventTitle} ${r.label ?? ""}`.toLowerCase().includes(q)),
+    );
+  }, [board, category, origin, query]);
+  const rows = matching.slice(0, limit ?? shown);
+  const origins = useMemo(() => {
+    const all = board?.rows ?? [];
+    return [
+      ["all", "All"],
+      ...(all.some((r) => r.byVelora) ? [["velora", "By Velora"]] : []),
+      ...(all.some((r) => r.venue === "dflow") ? [["kalshi", "Kalshi"]] : []),
+      ...(all.some((r) => r.venue === "predict" && !r.byVelora) ? [["chain", "On-chain"]] : []),
+    ] as [typeof origin, string][];
+  }, [board]);
 
   return (
     <div className={styles.board}>
       {showFilters && (
-        <div className={styles.filters} role="toolbar" aria-label="Filter the board">
-          {(["all", ...categories] as const).map((c) => (
-            <button key={c} type="button" className={styles.filter} aria-pressed={category === c} onClick={() => setCategory(c)}>
-              {c === "all" ? "All" : categoryLabel[c]}
-            </button>
-          ))}
+        <div className={gallery.tools}>
+          <input
+            type="search"
+            className={gallery.search}
+            placeholder="Search markets"
+            aria-label="Search markets"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {origins.length > 2 && (
+            <span className={gallery.toggle} role="group" aria-label="Source">
+              {origins.map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={origin === key} onClick={() => setOrigin(key)}>
+                  {label}
+                </button>
+              ))}
+            </span>
+          )}
           <span className={gallery.toggle} role="group" aria-label="Layout">
             <button type="button" aria-pressed={mode === "gallery"} onClick={() => setMode("gallery")}>
-              Gallery
+              Cards
             </button>
             <button type="button" aria-pressed={mode === "board"} onClick={() => setMode("board")}>
               Board
@@ -106,12 +139,33 @@ export function LiveBoard({
           </span>
         </div>
       )}
-      {mode === "gallery" && rows.length > 0 ? (
-        <ol className={gallery.grid}>
-          {rows.map((row) => (
-            <MarketCard key={rowKey(row)} row={row} now={now} onOpen={open} />
+      {showFilters && (
+        <div className={styles.filters} role="toolbar" aria-label="Filter by category">
+          {(["all", ...categories] as const).map((c) => (
+            <button key={c} type="button" className={styles.filter} aria-pressed={category === c} onClick={() => setCategory(c)}>
+              {c === "all" ? "All" : categoryLabel[c]}
+            </button>
           ))}
-        </ol>
+        </div>
+      )}
+      {showFilters && board && (
+        <p className={gallery.count} role="status">
+          {matching.length} live market{matching.length === 1 ? "" : "s"}
+        </p>
+      )}
+      {mode === "gallery" && rows.length > 0 ? (
+        <>
+          <ol className={gallery.grid}>
+            {rows.map((row) => (
+              <MarketCard key={rowKey(row)} row={row} now={now} />
+            ))}
+          </ol>
+          {!limit && matching.length > rows.length && (
+            <button type="button" className={gallery.more} onClick={() => setShown((n) => n + 48)}>
+              Show more markets
+            </button>
+          )}
+        </>
       ) : (
       <>
       <div className={styles.head} aria-hidden="true">
@@ -129,7 +183,7 @@ export function LiveBoard({
         </ol>
       ) : (
         <p className={styles.empty} role="status">
-          {error ? `Board unavailable: ${error}` : board ? (board.rows.length ? "No markets in this category yet." : "The first Velora markets open soon.") : "Loading markets…"}
+          {error ? `Board unavailable: ${error}` : board ? (board.rows.length ? "No markets match. Try another search or category." : "The first Velora markets open soon.") : "Loading markets…"}
         </p>
       )}
       </>

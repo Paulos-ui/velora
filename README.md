@@ -56,7 +56,7 @@ Velora puts them first:
 | Surface | Route | What it does |
 | --- | --- | --- |
 | Landing | `/` | Live markets in the hero, how a trade works in three panels, perps, settlement receipts, FAQ and newsletter. |
-| Markets | `/markets` | Every open Velora market, filterable by category, with live PREDICT prices. |
+| Markets | `/markets` | Picture cards for every live market: Kalshi markets via DFlow, Velora's own and other PREDICT markets. Search, filter by source and category, and tap YES or NO to open the ticket. |
 | Market page | `/markets/predict/[id]` | Question, description, resolution source, close time and a live quote ticket with a price-impact guard. |
 | Perps | `/perps/SOL` · `ETH` · `BTC` | CoinGecko candles, long or short at 1.1–50× leverage, a liquidation preview, open positions with PnL and one-click close. |
 | Floors | `/floors` | Downside markets on SOL, ETH and BTC, each with a fair price. Settled floors show a receipt: CoinGecko's price at expiry beside the on-chain result. |
@@ -87,11 +87,21 @@ Velora puts them first:
 
 Jupiter perps take two steps. The user signs a *request*, then Jupiter's keeper fills it at the oracle price within the slippage limit, or refunds it.
 
+## Kalshi markets via DFlow
+
+DFlow tokenises Kalshi markets as SPL tokens on Solana. Velora lists active Kalshi events (with their pictures) from DFlow's metadata API and trades them in-app:
+
+1. The ticket asks DFlow's `/order` for a price (no wallet needed).
+2. On **Buy**, the server checks the wallet is the user's own and verified by DFlow Proof, takes the outcome mint from Velora's own read of DFlow (never from the browser), and asks `/order` for an unsigned transaction.
+3. The user's wallet signs and sends it. Async orders are followed through `/order-status` until filled.
+
+Buying Kalshi outcomes needs a one-time identity check with [DFlow Proof](https://dflow.net/proof). Velora sends the user there with a signed ownership message and they come back to the market. The market list needs `DFLOW_API_KEY` ([request one](https://pond.dflow.net/build/api-key)); without it, Kalshi markets are simply not shown.
+
 ## Running the markets (admin)
 
 Velora's markets live on the PREDICT pm-AMM program (`GV1FMG…N16y`). Anyone can create a market there. The creating wallet becomes the market's **authority**: the only wallet that can resolve it. It also earns half of the 2% trading fee.
 
-Velora shows only markets whose authority is listed in `ADMIN_WALLETS`. Nobody else's market reaches the board.
+The board shows every open PREDICT market with a live price. Markets whose authority is listed in `ADMIN_WALLETS` are marked **By Velora** and listed first; the rest are labelled **On-chain**, and their page says the creator resolves them.
 
 **To open a market:**
 
@@ -103,6 +113,15 @@ Velora shows only markets whose authority is listed in `ADMIN_WALLETS`. Nobody e
    - the starting YES price and the USDC seed liquidity
 3. Velora builds one transaction that creates the market and deposits the seed. Your wallet signs it.
 4. Once it confirms, the market appears on the board with its category, description and resolution source. Those details are stored in Supabase.
+
+**Many at once:** the **Add many markets** box takes one market per line:
+
+```
+Question | category | picture URL | YES price ¢ | close date | how it resolves
+Will BTC close above $150k on Dec 31? | crypto | https://… | 30 | 2026-12-31 | CoinGecko BTC/USD close
+```
+
+Only the question is required. Up to 25 lines per batch; each market is created and seeded in turn (default seed $5) and your wallet signs each one.
 
 **To resolve:** after the close, choose **Resolve YES** or **Resolve NO** on `/admin`. Your wallet signs the resolution, it's recorded on-chain, and holders of the winning side can redeem.
 
@@ -150,6 +169,7 @@ proxy.ts             serves the app host at its root when NEXT_PUBLIC_LAUNCH_URL
 | **PREDICT pm-AMM** | Market accounts, prices and quotes, read straight from the program. Trades, market creation and resolution are user-signed instructions. |
 | **Jupiter Perpetuals** (`PERPHj…QJu`) | Position and request PDAs, plus the increase and decrease market requests. Positions are decoded from their accounts. |
 | **CoinGecko** | `/coins/{id}/ohlc` for candles, `/coins/{id}/market_chart/range` for volatility and settlement prices, `/simple/price` for spot, and `/onchain/.../tokens/{mint}/info` for token safety. Responses are cached in Redis, so one fetch serves every visitor. |
+| **DFlow** | Kalshi events, prices and pictures from the metadata API; orders from the trade API; wallet verification from Proof. |
 | **Supabase** | Market metadata, profiles, trade journal, newsletter. |
 | **Upstash Redis** | Rate limits and shared caches. |
 
@@ -184,7 +204,8 @@ Names only. Values go in `.env.local`, which git ignores, or in Vercel's environ
 | `JUPITER_API_KEY` | Jupiter API (swap routing, from portal.jup.ag) |
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Market metadata, profiles, journal, newsletter |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Rate limits and caching. Required on Vercel, where limits fail closed without it. |
-| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | Vee (`openai`, `openrouter` or `groq`) |
+| `DFLOW_API_KEY` | Kalshi markets via DFlow |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | Vee (`openai`, `openrouter`, `groq` or `anthropic`) |
 | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_LAUNCH_URL` | Public origin, and where "Launch app" points |
 
 **Privy dashboard settings:**
@@ -234,7 +255,8 @@ See [SECURITY.md](SECURITY.md) for the full model.
 
 ## Limitations
 
-- PREDICT is unaudited and upgradeable. Velora's admin wallet resolves Velora's markets, so traders trust Velora's resolution against the stated source.
+- PREDICT is unaudited and upgradeable. Velora's admin wallet resolves Velora's markets; other PREDICT markets are resolved by whoever created them.
+- Kalshi markets need a DFlow key to list and a DFlow Proof check to buy, and Kalshi's eligibility rules apply.
 - New markets are only as deep as their seed liquidity.
 - Liquidation prices are estimates before borrow fees; the real level sits slightly closer to entry.
 - A floor's strike is Velora's reading of the market's name against CoinGecko's price at open.
@@ -243,7 +265,7 @@ See [SECURITY.md](SECURITY.md) for the full model.
 ## Credits
 
 - Price data by [CoinGecko](https://www.coingecko.com/).
-- Markets on the PREDICT pm-AMM; perps on [Jupiter](https://jup.ag/).
+- Markets on the PREDICT pm-AMM and Kalshi via [DFlow](https://dflow.net/); perps on [Jupiter](https://jup.ag/).
 - Sign-in by [Privy](https://www.privy.io/).
 - Charts by [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/).
 - Fonts: Anybody, Martian Mono and Geist, under the SIL Open Font License (`public/fonts`).

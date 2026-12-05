@@ -9,7 +9,7 @@ type Quote = {
   estimatedOutputRaw: string;
   minimumOutputRaw: string;
   feeMicroUsdc: string;
-  slippageBps: number;
+  slippageBps: number | null;
   observedAt: string;
 };
 
@@ -42,6 +42,7 @@ export function PredictTicket({
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const kalshi = row.venue === "dflow";
 
   useEffect(() => {
     const value = Number(amount);
@@ -55,7 +56,7 @@ export function PredictTicket({
       setLoading(true);
       try {
         const query = new URLSearchParams({ id: row.id, side, direction: "buy", amount: value.toFixed(6) });
-        const response = await fetch(`/api/predict/quote?${query}`, { signal: controller.signal, cache: "no-store" });
+        const response = await fetch(`${kalshi ? "/api/dflow/quote" : "/api/predict/quote"}?${query}`, { signal: controller.signal, cache: "no-store" });
         const body = await response.json();
         if (!response.ok) throw new Error(body.error ?? "Quote unavailable");
         setQuote(body);
@@ -73,7 +74,7 @@ export function PredictTicket({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [row.id, side, amount]);
+  }, [row.id, side, amount, kalshi]);
 
   const spend = Number(amount) || 0;
   const shares = quote ? usdc(quote.estimatedOutputRaw) : null;
@@ -81,8 +82,8 @@ export function PredictTicket({
   const fee = quote ? usdc(quote.feeMicroUsdc) : null;
   const avg = shares ? spend / shares : null;
   const board = side === "yes" ? row.yes : row.no;
-  // Price impact vs the board price, net of the 2% fee, so a tiny trade reads ~0%.
-  const impact = avg != null && board ? Math.max(0, avg / (board * 1.02) - 1) : null;
+  // Price impact vs the board price, net of PREDICT's 2% fee, so a tiny trade reads ~0%.
+  const impact = avg != null && board ? Math.max(0, avg / (board * (kalshi ? 1 : 1.02)) - 1) : null;
   const blocked = impact != null && impact > impactBlockAt;
   const state: TicketState = { side, amount: spend, quote, impact, blocked };
 
@@ -118,12 +119,14 @@ export function PredictTicket({
           <dt>Price impact</dt>
           <dd className="num">{impact != null ? `${(impact * 100).toFixed(1)}%` : "--"}</dd>
         </div>
+        {!kalshi && (
+          <div>
+            <dt>Fee (2%)</dt>
+            <dd className="num">{fee != null ? money(fee) : "--"}</dd>
+          </div>
+        )}
         <div>
-          <dt>Fee (2%)</dt>
-          <dd className="num">{fee != null ? money(fee) : "--"}</dd>
-        </div>
-        <div>
-          <dt>At least (0.5% slippage)</dt>
+          <dt>{kalshi ? "At least (after slippage)" : "At least (0.5% slippage)"}</dt>
           <dd className="num">{minShares != null ? `${minShares.toFixed(2)} shares` : "--"}</dd>
         </div>
         <div className={styles.strong}>
@@ -142,7 +145,7 @@ export function PredictTicket({
             : impact != null && impact > impactWarnAt
               ? `Heads up: this order moves the price ${(impact * 100).toFixed(1)}% in a thin market.`
               : null) ??
-          (quote ? `Live PREDICT quote · ${new Date(quote.observedAt).toLocaleTimeString()}` : loading ? "Quoting on mainnet…" : "Enter an amount")}
+          (quote ? `Live ${kalshi ? "Kalshi price via DFlow" : "PREDICT quote"} · ${new Date(quote.observedAt).toLocaleTimeString()}` : loading ? "Quoting on mainnet…" : "Enter an amount")}
       </p>
       {typeof children === "function" ? children(state) : children}
     </div>

@@ -57,7 +57,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
   const [resolutionSource, setResolutionSource] = useState("");
   const [closesAt, setClosesAt] = useState(inAWeek);
   const [startPrice, setStartPrice] = useState(50);
-  const [seedUsdc, setSeedUsdc] = useState("50");
+  const [seedUsdc, setSeedUsdc] = useState("5");
   const tooLong = bytes(question) > 64;
 
   useEffect(() => {
@@ -133,6 +133,145 @@ function CreateForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+type BulkItem = { question: string; category: Category; imageUrl: string; startPrice: number; closesAt: string; resolutionSource: string; error: string | null };
+
+const in30Days = () => new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
+
+/** One line: Question | category | picture URL | YES price in cents | close date | how it resolves. Only the question is required. */
+function parseBulk(text: string): BulkItem[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 25)
+    .map((line) => {
+      const [question = "", cat = "", image = "", price = "", date = "", source = ""] = line.split("|").map((x) => x.trim());
+      const category = (categories as readonly string[]).includes(cat.toLowerCase()) ? (cat.toLowerCase() as Category) : "world";
+      const cents = Math.round(Number(price.replace(/[¢c%]/gi, "")) || 50);
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : in30Days();
+      const error =
+        bytes(question) > 64
+          ? "Question is over 64 bytes"
+          : question.length < 8
+            ? "Question is too short"
+            : image && !/^https:\/\//.test(image)
+              ? "Picture must be an https URL"
+              : Date.parse(day + "T16:00:00Z") < Date.now() + 3600_000
+                ? "Close date is in the past"
+                : null;
+      return {
+        question,
+        category,
+        imageUrl: image,
+        startPrice: Math.min(99, Math.max(1, cents)),
+        closesAt: new Date(day + "T16:00:00Z").toISOString(),
+        resolutionSource: source || "Public reporting at close, stated by Velora",
+        error,
+      };
+    });
+}
+
+function BulkRow({ item, seedUsdc, active, onFinished }: { item: BulkItem; seedUsdc: string; active: boolean; onFinished: () => void }) {
+  const flow = useSignedFlow();
+  const started = flow.stage.name !== "idle";
+  useEffect(() => {
+    if (active && !started && flow.wallet)
+      flow.run({
+        orderUrl: "/api/admin/markets",
+        order: { ...item, description: "", seedUsdc },
+        confirmUrl: "/api/admin/markets/confirm",
+        confirm: (built) => ({ kind: "create", market: built.market }),
+      });
+  }, [active, started, flow, item, seedUsdc]);
+  useEffect(() => {
+    if (active && (flow.stage.name === "done" || flow.stage.name === "failed")) onFinished();
+  }, [active, flow.stage.name, onFinished]);
+  return (
+    <li className={styles.market}>
+      <div>
+        <b>{item.question || "(empty)"}</b>
+        <span>
+          {categoryLabel[item.category]} · YES {item.startPrice}¢ · closes {item.closesAt.slice(0, 10)} {item.imageUrl ? "· picture" : ""}
+        </span>
+        {item.error && <span className={styles.over}>{item.error}</span>}
+      </div>
+      <StageNote stage={flow.stage} done="Live on the board." />
+    </li>
+  );
+}
+
+function BulkForm({ onDone }: { onDone: () => void }) {
+  const [text, setText] = useState("");
+  const [seedUsdc, setSeedUsdc] = useState("5");
+  const [running, setRunning] = useState<number | null>(null);
+  const [batch, setBatch] = useState(0);
+  const items = parseBulk(text);
+  const valid = items.filter((i) => !i.error);
+  const advance = useCallback(() => {
+    setRunning((i) => {
+      if (i == null) return null;
+      if (i + 1 >= valid.length) {
+        onDone();
+        return null;
+      }
+      return i + 1;
+    });
+  }, [valid.length, onDone]);
+
+  return (
+    <section className={styles.card} aria-labelledby="bulk">
+      <h2 id="bulk">Add many markets</h2>
+      <p className={styles.hint}>
+        One market per line: <code>Question | category | picture URL | YES price ¢ | close date | how it resolves</code>. Only the question is
+        required; the rest default to World, no picture, 50¢, 30 days and a general resolution note. Up to 25 at a time, each seeded with the
+        amount below and signed by your wallet in turn.
+      </p>
+      <label>
+        Markets
+        <textarea
+          rows={7}
+          value={text}
+          disabled={running != null}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={"Will BTC close above $150k on Dec 31? | crypto | https://… | 30 | 2026-12-31 | CoinGecko BTC/USD close\nWill Arsenal win the Premier League? | sports | | 42 | 2027-05-24"}
+        />
+      </label>
+      <label>
+        Seed per market (USDC)
+        <input inputMode="decimal" value={seedUsdc} disabled={running != null} onChange={(e) => setSeedUsdc(e.target.value)} />
+      </label>
+      {items.length > 0 && (
+        <ul className={styles.list} key={batch}>
+          {valid.map((item, i) => (
+            <BulkRow key={i} item={item} seedUsdc={seedUsdc} active={running === i} onFinished={advance} />
+          ))}
+          {items
+            .filter((i) => i.error)
+            .map((item, i) => (
+              <li key={"bad" + i} className={styles.market}>
+                <div>
+                  <b>{item.question || "(empty)"}</b>
+                  <span className={styles.over}>{item.error}</span>
+                </div>
+              </li>
+            ))}
+        </ul>
+      )}
+      <button
+        type="button"
+        className={styles.primary}
+        disabled={running != null || valid.length === 0}
+        onClick={() => {
+          setBatch((b) => b + 1);
+          setRunning(0);
+        }}
+      >
+        {running != null ? `Creating ${running + 1} of ${valid.length}…` : `Create ${valid.length || ""} market${valid.length === 1 ? "" : "s"} · ${(valid.length * (Number(seedUsdc) || 0)).toFixed(2)} seed`}
+      </button>
+    </section>
+  );
+}
+
 function ResolveRow({ m, onDone }: { m: AdminMarket; onDone: () => void }) {
   const flow = useSignedFlow();
   useEffect(() => {
@@ -204,6 +343,7 @@ function Desk() {
   return (
     <div className={styles.grid}>
       <CreateForm onDone={refresh} />
+      <BulkForm onDone={refresh} />
       <section className={styles.card} aria-labelledby="mine">
         <h2 id="mine">Your markets</h2>
         {!load.database && <p className={styles.warn}>Database not connected: categories, pictures and descriptions won&apos;t be saved.</p>}

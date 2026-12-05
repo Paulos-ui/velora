@@ -1,5 +1,8 @@
-/** Velora lists only its own markets, created on the PREDICT pm-AMM by an admin wallet. */
-export const venues = ["predict"] as const;
+/**
+ * Where a market settles. "predict": the PREDICT pm-AMM on Solana (Velora's own markets and other open ones).
+ * "dflow": Kalshi markets tokenised on Solana by DFlow.
+ */
+export const venues = ["predict", "dflow"] as const;
 export type Venue = (typeof venues)[number];
 
 export const categories = ["crypto", "politics", "sports", "economy", "tech", "culture", "world"] as const;
@@ -26,6 +29,10 @@ export type BoardRow = {
   /** What the market is about and how it will be resolved, written by the admin who created it. */
   description?: string | null;
   resolutionSource?: string | null;
+  /** True when a Velora admin wallet created this market. */
+  byVelora?: boolean;
+  /** Outcome token mints, for venues that trade by swapping into them. */
+  mints?: { yes: string; no: string } | null;
 };
 
 export type VenueHealth = {
@@ -38,7 +45,7 @@ export type VenueHealth = {
 
 export type Board = { rows: BoardRow[]; health: VenueHealth[]; observedAt: string };
 
-export const venueLabel: Record<Venue, string> = { predict: "Velora" };
+export const venueLabel: Record<Venue, string> = { predict: "PREDICT", dflow: "Kalshi" };
 
 export const categoryLabel: Record<Category, string> = {
   crypto: "Crypto",

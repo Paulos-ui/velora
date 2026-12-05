@@ -3,10 +3,11 @@ import { hasRedis } from "@/lib/server/redis-env";
 import { Redis } from "@upstash/redis";
 import type { Board, BoardRow, Venue, VenueHealth } from "@/lib/board/types";
 import { predictRows } from "@/integrations/venues/predict";
+import { dflowRows } from "@/integrations/venues/dflow";
 
-const sources: Record<Venue, () => Promise<BoardRow[]>> = { predict: () => predictRows() };
+const sources: Record<Venue, () => Promise<BoardRow[]>> = { predict: () => predictRows(), dflow: () => dflowRows() };
 
-const cacheKey = "velora:v3:board";
+const cacheKey = "velora:v4:board";
 const freshMs = 10_000;
 let memory: Board | undefined;
 
@@ -14,7 +15,7 @@ function redis() {
   return hasRedis() ? Redis.fromEnv() : undefined;
 }
 
-/** Velora's live markets. A failing source is reported in `health` with its reason; rows are never invented. */
+/** Every live market Velora can trade: PREDICT and Kalshi via DFlow. A failing source is reported in `health` with its reason; rows are never invented. */
 export async function loadBoard(): Promise<Board> {
   const cache = redis();
   let cached = memory;
@@ -58,7 +59,12 @@ export async function loadBoard(): Promise<Board> {
   return board;
 }
 
-/** Markets closing soonest first. */
+/** Velora's own markets first, then the busiest, then those closing soonest. */
 function rank(rows: BoardRow[]) {
-  return [...rows].sort((a, b) => (a.closesAt ?? "9").localeCompare(b.closesAt ?? "9"));
+  return [...rows].sort(
+    (a, b) =>
+      Number(Boolean(b.byVelora)) - Number(Boolean(a.byVelora)) ||
+      (b.volume?.amount ?? 0) - (a.volume?.amount ?? 0) ||
+      (a.closesAt ?? "9").localeCompare(b.closesAt ?? "9"),
+  );
 }
