@@ -5,6 +5,7 @@ import styles from "./landing-nav.module.css";
 
 const links = [
   { href: "#how", label: "How it works" },
+  { href: "/floors", label: "Floors" },
   { href: "/about", label: "Docs" },
   { href: "/blog", label: "Blog" },
   { href: "#faq", label: "FAQ" },

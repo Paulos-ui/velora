@@ -11,9 +11,7 @@ import styles from "./nav.module.css";
 const links = [
   { href: "/markets", label: "Markets" },
   { href: "/perps/SOL", label: "Perps", match: "/perps" },
-  { href: "/floors", label: "Floors" },
   { href: "/portfolio", label: "Portfolio" },
-  { href: "/about", label: "About" },
 ];
 
 export function Wordmark() {

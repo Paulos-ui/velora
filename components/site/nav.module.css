@@ -9,13 +9,14 @@
 /* Lowercase "velora"; the green ring mark is the "o". */
 .wordmark { font: 600 1.75rem/1 var(--font-sans); letter-spacing: -0.045em; }
 .wordmark :global(.velora-o) { width: 0.6em; height: 0.6em; margin: 0 0.01em; transform: translateY(0.03em) scale(1.12); }
-.links { display: flex; gap: 0.2rem; }
+/* The app has three places, held in one pill. */
+.links { display: flex; gap: 0.15rem; padding: 4px; border-radius: 14px; background: rgb(255 255 255 / 0.035); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
 .links a {
-  padding: 0.55rem 0.9rem; border-radius: 999px; font: 500 0.9rem/1 var(--font-sans);
+  padding: 0.62rem 1.05rem; border-radius: 10px; font: 600 0.92rem/1 var(--font-sans);
   text-decoration: none; color: var(--color-muted); transition: color 160ms, background 160ms;
 }
 .links a:hover { color: #f3f7f4; }
-.links a[aria-current="page"] { color: #f3f7f4; background: rgb(255 255 255 / 0.06); }
+.links a[aria-current="page"] { color: #f3f7f4; background: rgb(255 255 255 / 0.09); }
 .signIn {
   justify-self: end; height: 2.5rem; padding: 0 1.2rem; border-radius: 999px; border: 0;
   font: 600 0.75rem/1 var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase;

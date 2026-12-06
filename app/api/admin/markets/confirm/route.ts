@@ -8,7 +8,7 @@ import { base58, failure, signature58 } from "@/lib/server/respond";
 import { requireUser } from "@/lib/server/session";
 
 const body = z.object({
-  kind: z.enum(["create", "resolve"]),
+  kind: z.enum(["create", "resolve", "recover"]),
   signature: z.string().regex(signature58),
   wallet: z.string().regex(base58),
   market: z.string().regex(base58),
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
     if (!chain || chain.authority !== wallet) return Response.json({ status: "failed", error: "The market on-chain doesn't match this wallet." });
 
     const store = db();
-    if (store) {
+    if (store && kind !== "recover") {
       const update =
         kind === "create"
           ? { status: "live", create_signature: signature }

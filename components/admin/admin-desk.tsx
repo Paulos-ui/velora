@@ -293,8 +293,78 @@ function BulkForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+type Funds = { resolved: boolean; winner: "yes" | "no" | null; lpShares: string; depositedMicroUsdc: string; yesRaw: string; noRaw: string };
+const usd = (raw: string) => (Number(raw) / 1e6).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+const shares = (raw: string) => (Number(raw) / 1e6).toFixed(2);
+
+/**
+ * Getting the seed back: withdraw the liquidity into YES + NO tokens, redeem matched pairs for USDC,
+ * and after resolution claim the winning side. Each step is one transaction the admin's wallet signs.
+ */
+function FundsPanel({ market }: { market: string }) {
+  const flow = useSignedFlow();
+  const { getAccessToken } = usePrivy();
+  const [funds, setFunds] = useState<Funds | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const wallet = flow.wallet?.address;
+
+  const load = useCallback(async () => {
+    if (!wallet) return;
+    setError(null);
+    const token = await getAccessToken();
+    const response = await fetch(`/api/admin/recover?market=${market}&wallet=${wallet}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) return setError(body.error ?? "Couldn't read this market's funds.");
+    setFunds(body);
+  }, [market, wallet, getAccessToken]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  useEffect(() => {
+    if (flow.stage.name === "done") load();
+  }, [flow.stage.name, load]);
+
+  const step = (name: "withdraw" | "redeem" | "claim") =>
+    flow.run({ orderUrl: "/api/admin/recover", order: { market, step: name }, confirmUrl: "/api/admin/markets/confirm", confirm: () => ({ kind: "recover", market }) });
+
+  if (error) return <p className={styles.warn}>{error}</p>;
+  if (!funds) return <p className={styles.hint}>Reading your position…</p>;
+  const lp = BigInt(funds.lpShares) > 0n;
+  const yes = BigInt(funds.yesRaw);
+  const no = BigInt(funds.noRaw);
+  const pairs = yes < no ? yes : no;
+  return (
+    <div className={styles.funds}>
+      <span>
+        Seeded {usd(funds.depositedMicroUsdc)} · {lp ? "liquidity still in the pool" : "liquidity withdrawn"} · you hold {shares(funds.yesRaw)} YES and{" "}
+        {shares(funds.noRaw)} NO
+      </span>
+      <div className={styles.actions}>
+        <button type="button" disabled={flow.busy || !lp} onClick={() => step("withdraw")}>
+          1 · Withdraw liquidity
+        </button>
+        {!funds.resolved ? (
+          <button type="button" disabled={flow.busy || pairs <= 0n} onClick={() => step("redeem")}>
+            2 · Redeem {shares(pairs.toString())} pairs → {usd(pairs.toString())}
+          </button>
+        ) : (
+          <button type="button" disabled={flow.busy || yes + no <= 0n} onClick={() => step("claim")}>
+            2 · Claim {funds.winner?.toUpperCase()} winnings
+          </button>
+        )}
+      </div>
+      <StageNote stage={flow.stage} done="Done on-chain. Balances updated." />
+    </div>
+  );
+}
+
 function ResolveRow({ m, onDone }: { m: AdminMarket; onDone: () => void }) {
   const flow = useSignedFlow();
+  const [showFunds, setShowFunds] = useState(false);
   useEffect(() => {
     if (flow.stage.name === "done") onDone();
   }, [flow.stage.name, onDone]);
@@ -326,8 +396,12 @@ function ResolveRow({ m, onDone }: { m: AdminMarket; onDone: () => void }) {
             </button>
           </>
         )}
+        <button type="button" aria-expanded={showFunds} onClick={() => setShowFunds((v) => !v)}>
+          {showFunds ? "Hide funds" : "Get funds back"}
+        </button>
       </div>
       <StageNote stage={flow.stage} done="Resolved on-chain." />
+      {showFunds && <FundsPanel market={m.id} />}
     </li>
   );
 }

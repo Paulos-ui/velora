@@ -39,7 +39,7 @@ function LiveButton({ className, label }: { className?: string; label: string })
   );
 }
 
-/** Opens Privy: Google, email, X, Telegram or a Solana wallet. */
+/** Opens Privy: email, Google, X or a Solana wallet. */
 export function SignInButton({ className, label = "Sign in" }: { className?: string; label?: string }) {
   if (!configured)
     return (

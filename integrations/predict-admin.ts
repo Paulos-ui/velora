@@ -71,3 +71,76 @@ export async function marketOnChain(market: string) {
     winner: account.winningSide === 1 ? ("yes" as const) : account.winningSide === 2 ? ("no" as const) : null,
   };
 }
+
+/** Token balance (raw) a wallet holds of one mint, summed over its accounts. */
+async function heldRaw(owner: PublicKey, mint: PublicKey) {
+  const { client } = connectPredict();
+  const accounts = await client.connection.getParsedTokenAccountsByOwner(owner, { mint }, "confirmed");
+  return accounts.value.reduce((sum, a) => sum + BigInt(a.account.data.parsed?.info?.tokenAmount?.amount ?? "0"), 0n);
+}
+
+/** What the admin can still take back from one of their markets: LP shares, YES/NO tokens, resolution. */
+export async function adminFunds(market: string, owner: string) {
+  const { client, verify } = connectPredict();
+  const m = new PublicKey(market);
+  const o = new PublicKey(owner);
+  const [account, lp] = await Promise.all([client.fetchMarket(m), client.fetchLpPosition(m, o), verify]);
+  if (!account) throw new AdminRejected("That market doesn't exist.");
+  const [yes, no] = await Promise.all([heldRaw(o, client.yesMint(m)), heldRaw(o, client.noMint(m))]);
+  const winner = account.winningSide === 1 ? ("yes" as const) : account.winningSide === 2 ? ("no" as const) : null;
+  return {
+    market,
+    resolved: Boolean(account.resolved),
+    winner,
+    lpShares: lp ? lp.shares.toString() : "0",
+    depositedMicroUsdc: lp ? lp.collateralDeposited.toString() : "0",
+    yesRaw: yes.toString(),
+    noRaw: no.toString(),
+  };
+}
+
+export type RecoverStep = "withdraw" | "redeem" | "claim";
+
+/**
+ * Gets the admin's money back out of a market, one signed step at a time:
+ * withdraw   burns all LP shares (claiming accrued residuals) into YES + NO tokens;
+ * redeem     turns matched YES + NO pairs back into USDC (before resolution);
+ * claim      after resolution, pays every winning token $1 USDC and burns the rest.
+ */
+export async function buildRecover(p: { authority: string; market: string; step: RecoverStep }) {
+  const authority = new PublicKey(p.authority);
+  const market = new PublicKey(p.market);
+  const { client, collateral, verify } = connectPredict();
+  const [account] = await Promise.all([client.fetchMarket(market), verify]);
+  if (!account) throw new AdminRejected("That market doesn't exist.");
+  const funds = await adminFunds(p.market, p.authority);
+
+  // YES/NO token accounts must exist before tokens are minted into them.
+  const yesMint = client.yesMint(market);
+  const noMint = client.noMint(market);
+  const [yesInfo, noInfo] = await client.connection.getMultipleAccountsInfo([yesMint, noMint]);
+  const atas = [
+    [yesMint, yesInfo?.owner],
+    [noMint, noInfo?.owner],
+  ].flatMap(([mint, program]) =>
+    program
+      ? [createAssociatedTokenAccountIdempotentInstruction(authority, getAssociatedTokenAddressSync(mint as PublicKey, authority, true, program as PublicKey), authority, mint as PublicKey, program as PublicKey)]
+      : [],
+  );
+  const usdcAta = createAssociatedTokenAccountIdempotentInstruction(authority, getAssociatedTokenAddressSync(collateral, authority, true), authority, collateral);
+  const budget = ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 });
+
+  if (p.step === "withdraw") {
+    if (BigInt(funds.lpShares) <= 0n) throw new AdminRejected("No liquidity left to withdraw in this market.");
+    return unsigned(authority, [budget, ...atas, usdcAta, await client.ix.withdrawLiquidity({ signer: authority, market, sharesToBurn: BigInt(funds.lpShares), collateralMint: collateral })]);
+  }
+  if (p.step === "redeem") {
+    if (account.resolved) throw new AdminRejected("This market is resolved: claim winnings instead.");
+    const pairs = BigInt(funds.yesRaw) < BigInt(funds.noRaw) ? BigInt(funds.yesRaw) : BigInt(funds.noRaw);
+    if (pairs <= 0n) throw new AdminRejected("You hold no matched YES + NO pairs to redeem.");
+    return unsigned(authority, [budget, usdcAta, await client.ix.redeemPair({ signer: authority, market, amount: pairs, collateralMint: collateral })]);
+  }
+  if (!account.resolved) throw new AdminRejected("Resolve the market before claiming winnings.");
+  if (BigInt(funds.yesRaw) + BigInt(funds.noRaw) <= 0n) throw new AdminRejected("No YES or NO tokens to claim.");
+  return unsigned(authority, [budget, usdcAta, await client.ix.claimWinnings({ signer: authority, market, collateralMint: collateral })]);
+}

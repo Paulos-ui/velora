@@ -127,6 +127,13 @@ Only the question is required. Up to 40 lines per batch; each market is created 
 
 **To resolve:** after the close, choose **Resolve YES** or **Resolve NO** on `/admin`. Your wallet signs the resolution, it's recorded on-chain, and holders of the winning side can redeem.
 
+**Getting the seed back:** each market under "Your markets" has **Get funds back**:
+
+1. **Withdraw liquidity** burns your LP shares, with any accrued residuals, into YES and NO tokens.
+2. Before resolution, **Redeem pairs** turns matched YES + NO back into USDC. After resolution, **Claim winnings** pays $1 for each winning token.
+
+Withdrawing removes the market's liquidity, so do it once trading should stop. Unmatched tokens pay only if their side wins. About 0.01 SOL of account rent per market cannot be reclaimed, because PREDICT has no close instruction.
+
 **Floors from the same form:** name a market like `SOL -5% by Dec 31 16:00 UTC` and it also appears on `/floors`, priced against CoinGecko.
 
 > Seed liquidity is real USDC. On a pm-AMM, liquidity providers typically get back about half of the seed by the close. That is the cost of making a market.
@@ -212,7 +219,7 @@ Names only. Values go in `.env.local`, which git ignores, or in Vercel's environ
 
 **Privy dashboard settings:**
 
-- Enable the login methods you want: email, Google, X, Telegram and wallets.
+- Enable the login methods the app offers: email, Google, X and wallets. A method left off in the dashboard shows "Something went wrong" when picked.
 - Turn on Solana embedded wallets.
 - Add every origin you serve from, for example `http://127.0.0.1:3000` and your Vercel domain, under allowed origins.
 
