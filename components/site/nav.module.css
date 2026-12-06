@@ -17,6 +17,10 @@
 }
 .links a:hover { color: #f3f7f4; }
 .links a[aria-current="page"] { color: #f3f7f4; background: rgb(255 255 255 / 0.09); }
+/* Shown only to accounts holding an admin wallet. */
+.links a.admin { display: inline-flex; align-items: center; gap: 0.4rem; color: #f4c45a; }
+.links a.admin::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f4c45a; box-shadow: 0 0 8px rgb(244 196 90 / 0.7); }
+.links a.admin[aria-current="page"] { background: rgb(244 196 90 / 0.12); color: #f9d98a; }
 .signIn {
   justify-self: end; height: 2.5rem; padding: 0 1.2rem; border-radius: 999px; border: 0;
   font: 600 0.75rem/1 var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase;

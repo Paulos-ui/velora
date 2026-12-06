@@ -8,6 +8,7 @@ import { FlowNote } from "@/components/trade/flow-note";
 import { useSignedFlow } from "@/components/trade/use-signed-flow";
 import { pointRules, pointsFrom } from "@/lib/points";
 import { TokenIcon } from "@/components/brand/token-icon";
+import { AdminStrip } from "@/components/admin/admin-cta";
 import styles from "./account.module.css";
 
 type Profile = {
@@ -491,6 +492,8 @@ function WalletPanel({ wallet, profile, onClose, onDeposit, onWithdraw }: { wall
             </svg>
           </button>
         </header>
+
+        <AdminStrip onOpen={close} />
 
         <section className={styles.totalCard}>
           <span>Total balance</span>

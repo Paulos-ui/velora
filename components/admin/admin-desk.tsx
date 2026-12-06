@@ -17,7 +17,7 @@ type AdminMarket = {
   endAt: string;
   winner: "yes" | "no" | null;
 };
-type Load = { state: "loading" } | { state: "denied"; message: string } | { state: "ready"; markets: AdminMarket[]; database: boolean; wallets: string[] };
+type Load = { state: "loading" } | { state: "denied"; message: string; linked: string[] } | { state: "ready"; markets: AdminMarket[]; database: boolean; wallets: string[] };
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 const inAWeek = () => {
@@ -414,7 +414,7 @@ function Desk() {
     const token = await getAccessToken();
     const response = await fetch("/api/admin/markets", { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" });
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) return setLoad({ state: "denied", message: body.error ?? "You don't have access to this page." });
+    if (!response.ok) return setLoad({ state: "denied", message: body.error ?? "You don't have access to this page.", linked: Array.isArray(body.linked) ? body.linked : [] });
     setLoad({ state: "ready", markets: body.markets, database: body.database, wallets: body.wallets });
   }, [getAccessToken]);
 
@@ -431,12 +431,39 @@ function Desk() {
       </div>
     );
   if (load.state === "loading") return <p className={styles.hint}>Checking your access…</p>;
-  if (load.state === "denied") return <p className={styles.card}>{load.message}</p>;
+  if (load.state === "denied")
+    return (
+      <div className={styles.card}>
+        <h2>Not an admin wallet</h2>
+        <p className={styles.hint}>{load.message}</p>
+        {load.linked.length > 0 && (
+          <>
+            <p className={styles.hint}>Wallets on this account. Add the one you want to use to ADMIN_WALLETS in Vercel, then redeploy:</p>
+            <ul className={styles.list}>
+              {load.linked.map((w) => (
+                <li key={w} className="num" style={{ wordBreak: "break-all" }}>
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    );
 
   const open = load.markets.filter((m) => m.status !== "Resolved");
   const done = load.markets.filter((m) => m.status === "Resolved");
   return (
     <div className={styles.grid}>
+      <p className={styles.hint} style={{ gridColumn: "1 / -1" }}>
+        Signed in as admin with{" "}
+        {load.wallets.map((w) => (
+          <span key={w} className="num">
+            {w.slice(0, 4)}…{w.slice(-4)}
+          </span>
+        ))}
+        . Every market you create, seed and resolve is signed by this wallet.
+      </p>
       <CreateForm onDone={refresh} />
       <BulkForm onDone={refresh} />
       <section className={styles.card} aria-labelledby="mine">

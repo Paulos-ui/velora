@@ -17,8 +17,9 @@ export async function GET(request: Request) {
   try {
     const user = await requireUser(request);
     const admins = adminWallets();
-    const mine = (await userSolanaWallets(user.userId)).filter((w) => admins.includes(w));
-    if (!mine.length) return Response.json({ admin: false, error: "This account has no admin wallet." }, { status: 403 });
+    const linked = await userSolanaWallets(user.userId);
+    const mine = linked.filter((w) => admins.includes(w));
+    if (!mine.length) return Response.json({ admin: false, linked, error: "This account has no admin wallet." }, { status: 403 });
     const [{ markets }, meta] = await Promise.all([predictMarkets(), marketMeta()]);
     const rows = markets
       .filter((m) => admins.includes(m.authority))

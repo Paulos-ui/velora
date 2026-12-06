@@ -1,0 +1,14 @@
+.cta { display: grid; justify-items: center; gap: 0.7rem; margin-top: 1rem; font-family: var(--font-sans); font-size: 0.8rem; color: #f4c45a; }
+.go {
+  display: inline-flex; align-items: center; height: 2.3rem; padding: 0 1rem; border-radius: 999px;
+  background: #f4c45a; color: #1d1503; font: 600 0.78rem/1 var(--font-sans); text-decoration: none; transition: filter 150ms;
+}
+.go:hover { filter: brightness(1.08); }
+.strip {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.6rem 0.7rem; padding: 0.8rem 0.9rem; border-radius: 14px;
+  background: linear-gradient(150deg, rgb(244 196 90 / 0.12), transparent 75%), rgb(255 255 255 / 0.02); box-shadow: inset 0 0 0 1px rgb(244 196 90 / 0.25);
+  font-family: var(--font-sans);
+}
+.strip p { font-size: 0.74rem; line-height: 1.4; color: #dfe7e2; }
+.strip .go { grid-column: 1 / -1; justify-content: center; }
+.badge { padding: 0.3rem 0.5rem; border-radius: 7px; background: #f4c45a; color: #1d1503; font: 700 0.66rem/1 var(--font-sans); letter-spacing: 0.06em; text-transform: uppercase; }

@@ -6,6 +6,7 @@ import { BoardRowView } from "./board-row";
 import { categories, categoryLabel, type Board, type BoardRow, type Category } from "@/lib/board/types";
 import { marketHref, rowKey } from "@/lib/board/format";
 import { MarketCard } from "./market-card";
+import { AdminCta } from "@/components/admin/admin-cta";
 import gallery from "./gallery.module.css";
 import styles from "./board.module.css";
 
@@ -175,6 +176,7 @@ export function LiveBoard({
         ) : (
           <p className={gallery.empty} role="status">
             {empty}
+            {board && board.rows.length === 0 && <AdminCta />}
           </p>
         )
       ) : (
@@ -195,6 +197,7 @@ export function LiveBoard({
           ) : (
             <p className={styles.empty} role="status">
               {empty}
+              {board && board.rows.length === 0 && <AdminCta />}
             </p>
           )}
         </>

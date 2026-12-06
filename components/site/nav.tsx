@@ -6,6 +6,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import { SignInButton } from "@/components/auth/sign-in-button";
 import { AccountBar } from "@/components/account/account";
 import { Wordmark as Lockup } from "@/components/brand/logo";
+import { useAdmin } from "@/components/admin/use-admin";
 import styles from "./nav.module.css";
 
 const links = [
@@ -28,6 +29,16 @@ function SignedIn() {
   return <SignInButton className={styles.signIn} />;
 }
 
+function AdminLink({ path }: { path: string }) {
+  const access = useAdmin();
+  if (!access?.admin) return null;
+  return (
+    <Link href="/admin" className={styles.admin} aria-current={path.startsWith("/admin") ? "page" : undefined}>
+      Admin
+    </Link>
+  );
+}
+
 export function Nav() {
   const path = usePathname();
   return (
@@ -39,6 +50,7 @@ export function Nav() {
             {l.label}
           </Link>
         ))}
+        {process.env.NEXT_PUBLIC_PRIVY_APP_ID ? <AdminLink path={path} /> : null}
       </nav>
       {process.env.NEXT_PUBLIC_PRIVY_APP_ID ? <SignedIn /> : <SignInButton className={styles.signIn} />}
     </header>
