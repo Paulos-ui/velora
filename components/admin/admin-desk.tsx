@@ -188,10 +188,16 @@ function BulkRow({ item, seedUsdc, active, onFinished }: { item: BulkItem; seedU
   }, [active, flow.stage.name, onFinished]);
   return (
     <li className={styles.market}>
+      {item.imageUrl && !item.error ? (
+        // eslint-disable-next-line @next/next/no-img-element -- preview of an admin-supplied picture URL
+        <img src={item.imageUrl} alt="" className={styles.thumb} loading="lazy" referrerPolicy="no-referrer" />
+      ) : (
+        <span className={styles.thumb} aria-hidden="true" />
+      )}
       <div>
         <b>{item.question || "(empty)"}</b>
         <span>
-          {categoryLabel[item.category]} · YES {item.startPrice}¢ · closes {item.closesAt.slice(0, 10)} {item.imageUrl ? "· picture" : ""}
+          {categoryLabel[item.category]} · YES {item.startPrice}¢ · closes {item.closesAt.slice(0, 10)} {item.imageUrl ? "· picture" : "· no picture (category art)"}
         </span>
         {item.error && <span className={styles.over}>{item.error}</span>}
       </div>

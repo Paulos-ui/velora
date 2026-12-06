@@ -35,3 +35,4 @@
 .secondary:hover { background: rgb(0 255 106 / 0.18); }
 .secondary:disabled { opacity: 0.5; cursor: default; }
 .funds { grid-column: 1 / -1; display: grid; gap: 0.6rem; padding: 0.8rem 0.9rem; border-radius: 12px; background: rgb(0 255 106 / 0.05); font-size: 0.86rem; color: #c9d3ce; }
+.thumb { flex: none; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: rgb(255 255 255 / 0.05); }
