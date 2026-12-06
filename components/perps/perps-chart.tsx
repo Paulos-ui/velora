@@ -58,7 +58,11 @@ const defaults: IndKey[] = ["vol", "ema21"];
 const PREFS = "velora:chart:v1";
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: n >= 1000 ? 1 : n >= 10 ? 2 : 4 });
+const fmt = (n: number) => {
+  const a = Math.abs(n);
+  const max = a >= 1000 ? 1 : a >= 10 ? 2 : 4;
+  return n.toLocaleString("en-US", { minimumFractionDigits: Math.min(2, max), maximumFractionDigits: max });
+};
 const compact = (n: number) => n.toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 });
 const span = (seconds: number) => {
   const s = Math.abs(seconds);
