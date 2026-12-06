@@ -1,0 +1,20 @@
+.chartCard, .trades { display: grid; gap: 0.6rem; padding: 0.9rem; border-radius: 16px; background: rgb(255 255 255 / 0.02); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.chartCard header, .trades header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.chartCard header span, .trades h2 { font: 600 0.84rem/1 var(--font-sans); color: #f3f7f4; }
+.chartCard header i, .trades header span { font-style: normal; font-size: 0.72rem; color: var(--color-muted); }
+.chart { height: 260px; cursor: crosshair; }
+.empty { display: grid; place-items: center; min-height: 7rem; font-size: 0.78rem; color: var(--color-muted); text-align: center; }
+.trades ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.trades li {
+  display: grid; grid-template-columns: 6.5rem 1fr 8rem 5rem 4.5rem; gap: 0.6rem; align-items: center; padding: 0.55rem 0.2rem;
+  border-top: 1px solid rgb(255 255 255 / 0.05); font-size: 0.76rem; color: #e6ede9;
+}
+.trades li > span:first-child { color: var(--color-muted); }
+.trades [data-side="yes"] { color: #2fe38a; }
+.trades [data-side="no"] { color: var(--color-no); }
+.when { justify-self: end; font-size: 0.7rem; color: var(--color-muted); }
+.when:hover { color: var(--color-accent); }
+@media (max-width: 620px) {
+  .trades li { grid-template-columns: 1fr auto; }
+  .trades li > span:first-child, .trades li > span:nth-child(3) { display: none; }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import bs58 from "bs58";
 import { useSignMessage } from "@privy-io/react-auth/solana";
 import { SignInButton } from "@/components/auth/sign-in-button";
@@ -31,8 +31,13 @@ function useProof(wallet: string | undefined, enabled: boolean) {
   return proof;
 }
 
-function LiveTradeAction({ row, state }: { row: BoardRow; state: TicketState }) {
+function LiveTradeAction({ row, state, onDone }: { row: BoardRow; state: TicketState; onDone?: () => void }) {
   const flow = useSignedFlow();
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (flow.stage.name === "done") done.current?.();
+  }, [flow.stage.name]);
   const { signMessage } = useSignMessage();
   const kalshi = row.venue === "dflow";
   const proof = useProof(flow.wallet?.address, kalshi && flow.authenticated);
@@ -91,17 +96,17 @@ function LiveTradeAction({ row, state }: { row: BoardRow; state: TicketState }) 
         })
       : flow.run({
           orderUrl: "/api/predict/order",
-          order: { market: row.id, side: state.side, action: "buy", amount: state.amount.toFixed(6) },
+          order: { market: row.id, side: state.side, action: state.mode, amount: state.amount.toFixed(6) },
           confirmUrl: "/api/predict/confirm",
           confirm: (built) => ({ outputMint: built.outputMint }),
         });
 
   const label = {
-    idle: `Buy ${state.side.toUpperCase()} · $${state.amount || 0}`,
+    idle: state.mode === "sell" ? `Sell ${state.amount || 0} ${state.side === "yes" ? "Yes" : "No"}` : `Buy ${state.side === "yes" ? "Yes" : "No"} · $${state.amount || 0}`,
     preparing: kalshi ? "Getting your order from DFlow…" : "Building & simulating…",
     signing: "Approve in your wallet…",
     confirming: kalshi ? "Filling on Solana…" : "Confirming on mainnet…",
-    done: "Buy again",
+    done: state.mode === "sell" ? "Sell more" : "Buy again",
     failed: "Try again",
   }[flow.stage.name];
 
@@ -117,7 +122,9 @@ function LiveTradeAction({ row, state }: { row: BoardRow; state: TicketState }) 
         done={
           kalshi && flow.stage.name === "done" && flow.stage.result.executionMode === "async"
             ? `Filled. You now hold ${received.toFixed(2)} ${state.side.toUpperCase()} shares.`
-            : `Filled: ${received.toFixed(2)} ${state.side.toUpperCase()} shares.`
+            : state.mode === "sell"
+              ? `Sold. $${received.toFixed(2)} USDC is back in your wallet.`
+              : `Filled: ${received.toFixed(2)} ${state.side.toUpperCase()} shares.`
         }
       />
     </div>
@@ -125,7 +132,7 @@ function LiveTradeAction({ row, state }: { row: BoardRow; state: TicketState }) 
 }
 
 /** The ticket's action: sign in, then build → sign in your wallet → confirm on mainnet. */
-export function TradeAction({ row, state }: { row: BoardRow; state: TicketState }) {
+export function TradeAction({ row, state, onDone }: { row: BoardRow; state: TicketState; onDone?: () => void }) {
   if (!configured) return <SignInButton className={styles.action} label="Sign in to trade" />;
-  return <LiveTradeAction row={row} state={state} />;
+  return <LiveTradeAction row={row} state={state} onDone={onDone} />;
 }

@@ -261,9 +261,15 @@ function View({ wallet, getToken }: { wallet: string; getToken: () => Promise<st
                     <span role="cell" className="num">{p.value != null ? usd(p.value) : "--"}</span>
                     <span role="cell" className="num">{p.price != null ? `${Math.round(p.price * 100)}¢` : "--"}</span>
                     <span role="cell">
-                      <Link href={`/markets/predict/${p.market}`} className={styles.go}>
-                        Open
-                      </Link>
+                      {p.status === "Resolved" && (p.value ?? 0) > 0 ? (
+                        <Link href={`/markets/predict/${p.market}`} className={styles.go} data-claim>
+                          Claim {usd(p.value ?? 0)}
+                        </Link>
+                      ) : (
+                        <Link href={`/markets/predict/${p.market}`} className={styles.go}>
+                          {p.status === "Resolved" ? "Settled" : "Open"}
+                        </Link>
+                      )}
                     </span>
                   </div>
                 ))}

@@ -33,6 +33,9 @@ export type BoardRow = {
   byVelora?: boolean;
   /** Outcome token mints, for venues that trade by swapping into them. */
   mints?: { yes: string; no: string } | null;
+  /** On-chain state, for venues that report it. Resolved markets leave the board but keep their page. */
+  status?: "Open" | "Awaiting resolution" | "Resolved";
+  winner?: "yes" | "no" | null;
 };
 
 export type VenueHealth = {

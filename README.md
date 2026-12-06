@@ -25,6 +25,7 @@ People sign in with Google, email, X or the wallet they already use. Velora buil
 - [Why Velora](#why-velora)
 - [What's inside](#whats-inside)
 - [How a trade moves](#how-a-trade-moves)
+- [A PREDICT market page](#a-predict-market-page)
 - [Running the markets (admin)](#running-the-markets-admin)
 - [Meet Vee](#meet-vee)
 - [Architecture](#architecture)
@@ -94,6 +95,18 @@ Once signed in, the header shows three controls:
 4. The server reads the confirmed transaction, checks who signed it and which program it called, and records the result.
 
 Jupiter perps take two steps. The user signs a *request*, then Jupiter's keeper fills it at the oracle price within the slippage limit, or refunds it.
+
+## A PREDICT market page
+
+Every PREDICT market has its own page at `/markets/predict/<market address>`:
+
+- **Chance of Yes over time.** The chart is drawn from the market's own swap transactions on Solana (`/api/predict/trades`), ending at the live price. A new market shows no line until its first trade; nothing is back-filled.
+- **Recent trades.** Each swap shows the wallet, side, shares, price and amount, and links to the transaction on Solscan.
+- **Buy and sell.** The ticket buys Yes or No with USDC, or sells shares back to the pool. Every quote is simulated on mainnet before the wallet signs.
+- **Your position** (`/api/predict/position`) shows your Yes and No shares and their value.
+- **Claim winnings.** Once the market is resolved, winning shares pay $1 USDC each. The Claim button builds the `claim_winnings` instruction (`/api/predict/claim`), the wallet signs it, and the server confirms the USDC received. Resolved positions also show a Claim link on the Portfolio page.
+
+Closed and resolved markets leave the board, but their pages stay open so holders can claim.
 
 ## Kalshi markets via DFlow
 

@@ -132,3 +132,34 @@ export async function confirmPredictSwap(signature: string, owner: string, outpu
     networkFeeLamports: tx.meta?.fee ?? null,
   };
 }
+
+/**
+ * After resolution, pays $1 USDC for every winning share the user holds and burns the losing ones.
+ * Built for the user's own wallet to sign; simulated on mainnet first.
+ */
+export async function buildClaim(input: { owner: string; market: string }) {
+  const owner = new PublicKey(input.owner);
+  const market = new PublicKey(input.market);
+  const { client, collateral, verify } = connectPredict();
+  const [account] = await Promise.all([client.fetchMarket(market), verify]);
+  if (!account || !account.collateralMint.equals(collateral)) throw new TradeRejected("This PREDICT market is not available.");
+  if (!account.resolved) throw new TradeRejected("This market hasn't been resolved yet. Winnings open once it is.");
+  const instructions = [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 }),
+    createAssociatedTokenAccountIdempotentInstruction(owner, getAssociatedTokenAddressSync(collateral, owner, true), owner, collateral),
+    await client.ix.claimWinnings({ signer: owner, market, collateralMint: collateral }),
+  ];
+  const { blockhash, lastValidBlockHeight } = await client.connection.getLatestBlockhash("confirmed");
+  const transaction = new VersionedTransaction(new TransactionMessage({ payerKey: owner, recentBlockhash: blockhash, instructions }).compileToV0Message());
+  const simulation = await client.connection.simulateTransaction(transaction, { sigVerify: false, commitment: "confirmed" });
+  if (simulation.value.err) {
+    const text = `${JSON.stringify(simulation.value.err)} ${(simulation.value.logs ?? []).join(" ")}`;
+    if (/AccountNotFound|insufficient (funds|lamports)/i.test(text)) throw new TradeRejected("Your wallet needs a little SOL to pay the network fee.");
+    throw new TradeRejected("There's nothing to claim on this wallet, or the claim failed its mainnet simulation.");
+  }
+  return {
+    transaction: Buffer.from(transaction.serialize()).toString("base64"),
+    lastValidBlockHeight,
+    outputMint: collateral.toBase58(),
+  };
+}

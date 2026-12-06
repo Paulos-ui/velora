@@ -8,7 +8,7 @@ export async function loadProfile(privyId: string, wallet: string | null) {
   const store = db();
   const [account, trades, balances] = await Promise.all([
     store ? store.from("accounts").select("username").eq("privy_id", privyId).maybeSingle() : null,
-    store ? store.from("trades").select("created_at, amount_raw").eq("privy_id", privyId).eq("status", "confirmed").order("created_at", { ascending: false }).limit(400) : null,
+    store ? store.from("trades").select("created_at, amount_raw, side").eq("privy_id", privyId).eq("status", "confirmed").order("created_at", { ascending: false }).limit(400) : null,
     wallet ? walletBalances(wallet).catch(() => null) : null,
   ]);
   const holding = (mint: string) => balances?.holdings.filter((h) => h.mint === mint).reduce((s, h) => s + Number(h.raw) / 10 ** h.decimals, 0) ?? null;
@@ -18,7 +18,7 @@ export async function loadProfile(privyId: string, wallet: string | null) {
     usdc: holding(solanaMainnet.usdcMint),
     sol: holding(solanaMainnet.nativeMint),
     trades: confirmed.length,
-    volumeUsd: (trades?.data ?? []).reduce((s, t) => s + Number(t.amount_raw ?? 0) / 1e6, 0),
+    volumeUsd: (trades?.data ?? []).filter((t) => !String(t.side ?? "").startsWith("claim")).reduce((s, t) => s + Number(t.amount_raw ?? 0) / 1e6, 0),
     streak: tradingStreak(confirmed),
     journal: Boolean(store),
   };

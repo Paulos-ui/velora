@@ -65,6 +65,7 @@
 .muted a:hover { color: var(--color-accent); }
 .go { font-size: 0.74rem; color: var(--color-muted); }
 .go:hover { color: var(--color-accent); }
+.go[data-claim] { padding: 0.3rem 0.55rem; border-radius: 7px; background: var(--color-tick); color: #1d1503; font-weight: 600; }
 .layout [data-side="yes"], .layout [data-pnl="up"], .layout [data-status="confirmed"] { color: #2fe38a; }
 .layout [data-side="no"], .layout [data-pnl="down"], .layout [data-status="failed"] { color: var(--color-no); }
 .layout [data-status] { text-transform: capitalize; }

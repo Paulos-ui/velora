@@ -165,7 +165,7 @@ export function FloorsDesk() {
             </div>
             {chosen && (
               <aside className={styles.ticket} aria-label="Buy protection">
-                <PredictTicket key={chosen.id} row={asRow(chosen)}>
+                <PredictTicket key={chosen.id} row={asRow(chosen)} title={asRow(chosen).eventTitle}>
                   {(state) => <TradeAction row={asRow(chosen)} state={state} />}
                 </PredictTicket>
               </aside>
