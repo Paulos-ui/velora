@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Check the market details." }, { status: 400 });
     const m = parsed.data;
     await requireAdmin(user.userId, m.wallet);
-    if (!(await rateLimit(`admin-create:${user.userId}`, 20, 3600))) return Response.json({ error: "Too many markets this hour." }, { status: 429 });
+    if (!(await rateLimit(`admin-create:${user.userId}`, 40, 3600))) return Response.json({ error: "Too many markets this hour." }, { status: 429 });
 
     let seedRaw: bigint;
     try {
