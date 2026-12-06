@@ -58,12 +58,20 @@ Velora puts them first:
 | Landing | `/` | Live markets in the hero, how a trade works in three panels, perps, settlement receipts, FAQ and newsletter. |
 | Markets | `/markets` | Picture cards for every live market: Kalshi markets via DFlow, Velora's own and other PREDICT markets. Search, filter by source and category, and tap YES or NO to open the ticket. |
 | Market page | `/markets/predict/[id]` | Question, description, resolution source, close time and a live quote ticket with a price-impact guard. |
-| Perps | `/perps/SOL` · `ETH` · `BTC` | CoinGecko candles, long or short at 1.1–50× leverage, a liquidation preview, open positions with PnL and one-click close. |
+| Perps | `/perps/SOL` · `ETH` · `BTC` | Market picker with live 24h change, volume, high/low, borrow rates and free liquidity from Jupiter. CoinGecko candles, an order panel (Long/Short, collateral with a leverage pill, % of balance), and Positions, Orders and History beside an account card. |
 | Floors | `/floors` | Downside markets on SOL, ETH and BTC, each with a fair price. Settled floors show a receipt: CoinGecko's price at expiry beside the on-chain result. |
-| Portfolio | `/portfolio` | USDC, PREDICT shares at live prices, perps equity and a trade journal. |
+| Portfolio | `/portfolio` | Profile with points, streak and connected accounts (X, Google, email); total value, cash, unrealised and realised PnL; open positions, the Velora activity journal and Jupiter perps fills. |
 | Admin | `/admin` | Create, seed and resolve markets. Admin wallets only. |
 | Docs · Blog | `/about` · `/blog` | How Velora works, its architecture and sources, and product notes. |
 | Legal | `/terms` · `/privacy` | Plain-language terms and privacy policy. |
+
+## Account bar
+
+Once signed in, the header shows three controls:
+
+- **Points.** A running total worked out from confirmed activity only: 10 per confirmed trade, 1 per $10 of USDC traded, 5 per day of the trading streak, 50 for a username and 50 for connecting X. Points have no cash value.
+- **Balance.** USDC and SOL with their dollar value, plus **Deposit** (address and card on-ramp) and **Withdraw** (a plain USDC or SOL transfer to an address you paste, built and simulated by the server and signed by your wallet).
+- **Wallet panel.** Slides in from the right: username, address with copy, total balance, Deposit / Withdraw / Swap (Jupiter), active positions and assets, export key and log out.
 
 ## How a trade moves
 
@@ -176,7 +184,7 @@ proxy.ts             serves the app host at its root when NEXT_PUBLIC_LAUNCH_URL
 | Source | Used for |
 | --- | --- |
 | **PREDICT pm-AMM** | Market accounts, prices and quotes, read straight from the program. Trades, market creation and resolution are user-signed instructions. |
-| **Jupiter Perpetuals** (`PERPHj…QJu`) | Position and request PDAs, plus the increase and decrease market requests. Positions are decoded from their accounts. |
+| **Jupiter Perpetuals** (`PERPHj…QJu`) | Position and request PDAs, plus the increase and decrease market requests. Positions are decoded from their accounts. Jupiter's public Perps API supplies 24h market stats, pool borrow rates and liquidity, and each wallet's filled trades. |
 | **CoinGecko** | `/coins/{id}/ohlc` for candles, `/coins/{id}/market_chart/range` for volatility and settlement prices, `/simple/price` for spot, and `/onchain/.../tokens/{mint}/info` for token safety. Responses are cached in Redis, so one fetch serves every visitor. |
 | **DFlow** | Kalshi events, prices and pictures from the metadata API; orders from the trade API; wallet verification from Proof. |
 | **Supabase** | Market metadata, profiles, trade journal, newsletter. |
@@ -268,6 +276,7 @@ See [SECURITY.md](SECURITY.md) for the full model.
 - Kalshi markets need a DFlow key to list and a DFlow Proof check to buy, and Kalshi's eligibility rules apply.
 - New markets are only as deep as their seed liquidity.
 - Liquidation prices are estimates before borrow fees; the real level sits slightly closer to entry.
+- Jupiter Perps lists only SOL, ETH and BTC, so those are the only perps markets.
 - A floor's strike is Velora's reading of the market's name against CoinGecko's price at open.
 - Prediction markets and leveraged perps are high-risk. Nothing here is financial advice.
 

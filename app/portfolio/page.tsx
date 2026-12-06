@@ -10,7 +10,7 @@ export default function PortfolioPage() {
     <>
       <Nav />
       <main id="main" className={styles.page}>
-        <h1 className={styles.title}>Your book</h1>
+        <h1 className={styles.title}>Portfolio</h1>
         <PortfolioView />
       </main>
     </>

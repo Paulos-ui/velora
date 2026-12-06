@@ -4,17 +4,35 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { useExportWallet, useFundWallet, useWallets } from "@privy-io/react-auth/solana";
+import { FlowNote } from "@/components/trade/flow-note";
+import { useSignedFlow } from "@/components/trade/use-signed-flow";
+import { pointRules, pointsFrom } from "@/lib/points";
 import styles from "./account.module.css";
 
-type Profile = { wallet: string | null; username: string | null; usdc: number | null; sol: number | null; trades: number; streak: number; journal: boolean };
+type Profile = {
+  wallet: string | null;
+  username: string | null;
+  usdc: number | null;
+  sol: number | null;
+  trades: number;
+  volumeUsd?: number;
+  streak: number;
+  journal: boolean;
+};
 type Ctx = { profile: Profile | null; refresh: () => void; wallet: string | null };
+type Book = {
+  cash: { usdc: number; sol: number };
+  predict: { market: string; name: string; side: "yes" | "no"; shares: number; price: number | null; value: number | null; status: string }[];
+  perps: { asset: string; side: string; sizeUsd: number; collateralUsd: number; pnlUsd: number; leverage: number }[];
+};
 
 const ProfileContext = createContext<Ctx | null>(null);
 const configured = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 const money = (n: number | null) => (n == null ? "--" : n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
-/** Loads the signed-in user's profile once and shares it with the header and the checklist. */
+/** Loads the signed-in user's profile once and shares it with the header, the perps terminal and the checklist. */
 function LiveProfileProvider({ children }: { children: React.ReactNode }) {
   const { authenticated, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
@@ -43,34 +61,87 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
   return configured ? <LiveProfileProvider>{children}</LiveProfileProvider> : <>{children}</>;
 }
 
-function useProfile() {
+export function useProfile() {
   return useContext(ProfileContext);
 }
 
-function DepositSheet({ wallet, onClose }: { wallet: string; onClose: () => void }) {
-  const { fundWallet } = useFundWallet();
+/** SOL's reference price, for showing SOL balances in dollars. */
+function useSolPrice(active: boolean) {
+  const [price, setPrice] = useState<number | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let live = true;
+    fetch("/api/perps/prices", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b) => live && typeof b?.prices?.SOL === "number" && setPrice(b.prices.SOL))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [active]);
+  return price;
+}
+
+/** Closes a popover on Escape or a click outside it. */
+function usePopover() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+function CopyButton({ text, className }: { text: string; className?: string }) {
   const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-label={copied ? "Copied" : "Copy address"}
+      onClick={async () => {
+        await navigator.clipboard.writeText(text);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      }}
+    >
+      {copied ? (
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <rect x="5" y="5" width="8.5" height="8.5" rx="2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <path d="M3 10.5V3.8C3 3.4 3.4 3 3.8 3h6.7" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
+export function DepositSheet({ wallet, onClose }: { wallet: string; onClose: () => void }) {
+  const { fundWallet } = useFundWallet();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
   }, []);
   return (
     <dialog ref={ref} className={styles.sheet} onClose={onClose} aria-labelledby="deposit-title">
-      <h2 id="deposit-title">Fund your account</h2>
+      <h2 id="deposit-title">Deposit</h2>
       <p>
         Send <b>USDC on Solana</b> to your Velora wallet, plus about 0.02 SOL for network fees. Only send on the Solana network.
       </p>
       <div className={styles.address}>
         <code>{wallet}</code>
-        <button
-          type="button"
-          onClick={async () => {
-            await navigator.clipboard.writeText(wallet);
-            setCopied(true);
-          }}
-        >
-          {copied ? "Copied" : "Copy"}
-        </button>
+        <CopyButton text={wallet} />
       </div>
       <button type="button" className={styles.primary} onClick={() => fundWallet({ address: wallet, options: { chain: "solana:mainnet" } })}>
         Buy with card or exchange
@@ -82,83 +153,414 @@ function DepositSheet({ wallet, onClose }: { wallet: string; onClose: () => void
   );
 }
 
-function WalletMenu({ wallet }: { wallet: string }) {
-  const { logout, user } = usePrivy();
-  const { exportWallet } = useExportWallet();
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const embedded = user?.linkedAccounts.some((a) => a.type === "wallet" && "walletClientType" in a && a.walletClientType === "privy");
+/** Sends USDC or SOL from the user's own wallet to an address they paste. Their wallet signs it. */
+export function WithdrawSheet({ onClose }: { onClose: () => void }) {
+  const ctx = useProfile();
+  const flow = useSignedFlow();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [asset, setAsset] = useState<"USDC" | "SOL">("USDC");
+  const [amount, setAmount] = useState("");
+  const [to, setTo] = useState("");
   useEffect(() => {
-    if (!open) return;
-    const close = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [open]);
+    ref.current?.showModal();
+  }, []);
+  useEffect(() => {
+    if (flow.stage.name === "done") ctx?.refresh();
+  }, [flow.stage.name, ctx]);
+  const balance = asset === "USDC" ? ctx?.profile?.usdc ?? null : ctx?.profile?.sol ?? null;
+  // Leave room for the network fee (and a token account, if the address has none) when sending SOL.
+  const max = balance == null ? null : asset === "SOL" ? Math.max(0, balance - 0.005) : balance;
+  const n = Number(amount) || 0;
+  const validAddress = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(to.trim());
+  const problem = n > 0 && max != null && n > max ? `You have ${asset === "SOL" ? max.toFixed(4) : money(max)} ${asset} to send.` : null;
+
+  const send = () =>
+    flow.run({
+      orderUrl: "/api/wallet/withdraw",
+      order: { asset, amount: n, to: to.trim() },
+      confirmUrl: "/api/wallet/confirm",
+      confirm: () => ({ asset }),
+    });
+
   return (
-    <div className={styles.menuWrap}>
-      <button type="button" className={styles.chip} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
-        <span className="num">{short(wallet)}</span>
-        <span aria-hidden="true">▾</span>
+    <dialog ref={ref} className={styles.sheet} onClose={onClose} aria-labelledby="withdraw-title">
+      <h2 id="withdraw-title">Withdraw</h2>
+      <div className={styles.seg} role="radiogroup" aria-label="Asset">
+        {(["USDC", "SOL"] as const).map((a) => (
+          <button key={a} type="button" role="radio" aria-checked={asset === a} onClick={() => setAsset(a)}>
+            {a}
+          </button>
+        ))}
+      </div>
+      <label className={styles.field}>
+        <span>
+          Amount
+          <i>
+            Available {balance == null ? "--" : asset === "SOL" ? balance.toFixed(4) : money(balance)} {asset}
+          </i>
+        </span>
+        <span className={styles.inputRow}>
+          <input inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, "").slice(0, 12))} />
+          <button type="button" disabled={!max} onClick={() => max && setAmount(asset === "SOL" ? (Math.floor(max * 1e4) / 1e4).toString() : (Math.floor(max * 100) / 100).toString())}>
+            Max
+          </button>
+        </span>
+      </label>
+      <label className={styles.field}>
+        <span>To a Solana address</span>
+        <span className={styles.inputRow}>
+          <input placeholder="Paste address" value={to} spellCheck={false} autoComplete="off" onChange={(e) => setTo(e.target.value.slice(0, 64))} />
+        </span>
+      </label>
+      <p className={styles.warn}>Only send to a Solana address. Transfers on-chain can&apos;t be reversed.</p>
+      <button type="button" className={styles.primary} disabled={flow.busy || !flow.wallet || n <= 0 || !validAddress || !!problem} onClick={send}>
+        {flow.busy ? "Confirm in your wallet…" : `Withdraw ${n > 0 ? `${amount} ` : ""}${asset}`}
+      </button>
+      {problem ? <p className={styles.warn}>{problem}</p> : <FlowNote stage={flow.stage} wallet={flow.wallet?.address} done="Sent." />}
+      <button type="button" className={styles.ghost} onClick={() => ref.current?.close()}>
+        Close
+      </button>
+    </dialog>
+  );
+}
+
+/* ── Header chips ── */
+
+function PointsChip({ profile }: { profile: Profile | null }) {
+  const { user } = usePrivy();
+  const { open, setOpen, ref } = usePopover();
+  const earned = pointsFrom({
+    trades: profile?.trades ?? 0,
+    volumeUsd: profile?.volumeUsd ?? 0,
+    streak: profile?.streak ?? 0,
+    username: Boolean(profile?.username),
+    x: Boolean(user?.twitter),
+  });
+  return (
+    <div className={styles.popWrap} ref={ref}>
+      <button type="button" className={styles.chip} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)} data-hot={earned.total > 0 || undefined}>
+        <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" className={styles.star}>
+          <path d="m10 1.8 2.5 5.1 5.6.8-4 4 1 5.6L10 14.6l-5.1 2.7 1-5.6-4-4 5.6-.8z" fill="currentColor" />
+        </svg>
+        <span className="num">{earned.total.toLocaleString("en-US")}</span>
+        <span className="sr-only"> Velora points</span>
       </button>
       {open && (
-        <div role="menu" className={styles.menu} onMouseLeave={() => setOpen(false)}>
-          <button
-            role="menuitem"
-            type="button"
-            onClick={async () => {
-              await navigator.clipboard.writeText(wallet);
-              setCopied(true);
-            }}
-          >
-            {copied ? "Address copied" : "Copy address"}
-          </button>
-          <Link role="menuitem" href="/portfolio" onClick={() => setOpen(false)}>
-            Portfolio
-          </Link>
-          <a role="menuitem" href={`https://solscan.io/account/${wallet}`} target="_blank" rel="noreferrer">
-            View on Solscan ↗
-          </a>
-          {embedded && (
-            <button role="menuitem" type="button" onClick={() => exportWallet({ address: wallet })}>
-              Export wallet key
-            </button>
-          )}
-          <button role="menuitem" type="button" onClick={() => logout()}>
-            Sign out
-          </button>
+        <div className={styles.pop} role="dialog" aria-label="Velora points">
+          <div className={styles.popHead}>
+            <span>Your points</span>
+            <b className="num">{earned.total.toLocaleString("en-US")}</b>
+            <i>{profile ? `${profile.streak}-day streak · ${profile.trades} confirmed trades` : "Loading…"}</i>
+          </div>
+          <ul className={styles.rules}>
+            {pointRules.map((r) => (
+              <li key={r.id}>
+                <span>{r.label}</span>
+                <span className={styles.ruleGain}>+{r.points}</span>
+                <b className="num">{earned.parts[r.id]}</b>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.popNote}>Points count only confirmed on-chain activity. They have no cash value.</p>
         </div>
       )}
     </div>
   );
 }
 
-/** Signed-in header: trading streak, USDC balance (tap to deposit) and the wallet menu. */
+function BalanceChip({ profile, onDeposit, onWithdraw }: { profile: Profile | null; onDeposit: () => void; onWithdraw: () => void }) {
+  const { open, setOpen, ref } = usePopover();
+  const solPrice = useSolPrice(open);
+  const sol = profile?.sol ?? null;
+  return (
+    <div className={styles.popWrap} ref={ref}>
+      <button type="button" className={styles.chip} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
+        <span aria-hidden="true" className={styles.coin} />
+        <span className="num">{money(profile?.usdc ?? null)}</span>
+        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" className={styles.caret}>
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className={styles.pop} role="dialog" aria-label="Balances">
+          <ul className={styles.assets}>
+            <li>
+              <span aria-hidden="true" className={styles.coin} />
+              <span>
+                <b>USDC</b>
+                <i>USD Coin</i>
+              </span>
+              <span className={styles.amt}>
+                <b className="num">{money(profile?.usdc ?? null)}</b>
+                <i className="num">{profile?.usdc == null ? "--" : usd(profile.usdc)}</i>
+              </span>
+            </li>
+            <li>
+              <span aria-hidden="true" className={styles.sol} />
+              <span>
+                <b>SOL</b>
+                <i>For network fees</i>
+              </span>
+              <span className={styles.amt}>
+                <b className="num">{sol == null ? "--" : sol.toFixed(4)}</b>
+                <i className="num">{sol == null || solPrice == null ? "--" : usd(sol * solPrice)}</i>
+              </span>
+            </li>
+          </ul>
+          <div className={styles.popActions}>
+            <button
+              type="button"
+              className={styles.primarySm}
+              onClick={() => {
+                setOpen(false);
+                onDeposit();
+              }}
+            >
+              Deposit
+            </button>
+            <button
+              type="button"
+              className={styles.ghostSm}
+              onClick={() => {
+                setOpen(false);
+                onWithdraw();
+              }}
+            >
+              Withdraw
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Avatar({ seed, size = 22 }: { seed: string; size?: number }) {
+  // A small mark drawn from the wallet address, so each account looks a little different.
+  const hue = [...seed.slice(0, 8)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  return (
+    <span
+      className={styles.avatar}
+      aria-hidden="true"
+      style={{ width: size, height: size, background: `conic-gradient(from ${hue}deg, #00ff6a, hsl(${hue} 70% 45%), #0f8a52, #00ff6a)` }}
+    />
+  );
+}
+
+/* ── Wallet panel: slides in from the right ── */
+
+function WalletPanel({ wallet, profile, onClose, onDeposit, onWithdraw }: { wallet: string; profile: Profile | null; onClose: () => void; onDeposit: () => void; onWithdraw: () => void }) {
+  const { logout, user } = usePrivy();
+  const { exportWallet } = useExportWallet();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [tab, setTab] = useState<"positions" | "assets">("positions");
+  const [book, setBook] = useState<Book | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const solPrice = useSolPrice(true);
+  const embedded = user?.linkedAccounts.some((a) => a.type === "wallet" && "walletClientType" in a && a.walletClientType === "privy");
+
+  useEffect(() => {
+    ref.current?.showModal();
+    let live = true;
+    fetch(`/api/portfolio?wallet=${wallet}`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((b) => live && (b?.cash ? setBook(b) : setError(b?.error ?? "Couldn't read your wallet.")))
+      .catch(() => live && setError("Couldn't read your wallet."));
+    return () => {
+      live = false;
+    };
+  }, [wallet]);
+
+  const close = () => ref.current?.close();
+  const predictValue = book?.predict.reduce((s, p) => s + (p.value ?? 0), 0) ?? 0;
+  const perpsEquity = book?.perps.reduce((s, p) => s + p.collateralUsd + p.pnlUsd, 0) ?? 0;
+  const solUsd = book && solPrice ? book.cash.sol * solPrice : 0;
+  const total = book ? book.cash.usdc + solUsd + predictValue + perpsEquity : null;
+  const active = (book?.perps.length ?? 0) + (book?.predict.length ?? 0);
+
+  return (
+    <dialog
+      ref={ref}
+      className={styles.drawer}
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && close()}
+      aria-labelledby="wallet-title"
+    >
+      <div className={styles.drawerBody}>
+        <header className={styles.drawerHead}>
+          <Avatar seed={wallet} size={38} />
+          <span className={styles.who}>
+            <b id="wallet-title">{profile?.username ? `@${profile.username}` : "Your account"}</b>
+            <span className={styles.addr}>
+              <span className="num">{short(wallet)}</span>
+              <CopyButton text={wallet} className={styles.iconBtn} />
+              <a href={`https://solscan.io/account/${wallet}`} target="_blank" rel="noreferrer" className={styles.iconBtn} aria-label="View on Solscan">
+                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                  <path d="M6 3H3.8C3.4 3 3 3.4 3 3.8v8.4c0 .4.4.8.8.8h8.4c.4 0 .8-.4.8-.8V10M9 3h4v4M13 3 7.5 8.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </a>
+            </span>
+          </span>
+          <button type="button" className={styles.iconBtn} onClick={close} aria-label="Close">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+              <path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
+        </header>
+
+        <section className={styles.totalCard}>
+          <span>Total balance</span>
+          <b className="num">{total == null ? (error ? "--" : "…") : usd(total)}</b>
+          <i>{error ?? "Cash, SOL and open positions, read from Solana"}</i>
+          <div className={styles.actions3}>
+            <button type="button" onClick={() => { close(); onDeposit(); }}>
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              Deposit
+            </button>
+            <button type="button" onClick={() => { close(); onWithdraw(); }}>
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              Withdraw
+            </button>
+            <a href="https://jup.ag/swap/SOL-USDC" target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              Swap
+            </a>
+          </div>
+        </section>
+
+        <div className={styles.dTabs} role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "positions"} onClick={() => setTab("positions")}>
+            Active positions{active ? ` (${active})` : ""}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "assets"} onClick={() => setTab("assets")}>
+            Assets
+          </button>
+        </div>
+
+        <div className={styles.dList}>
+          {!book ? (
+            <p className={styles.dEmpty}>{error ?? "Reading your wallet…"}</p>
+          ) : tab === "positions" ? (
+            active === 0 ? (
+              <p className={styles.dEmpty}>
+                No open positions. <Link href="/markets" onClick={close}>Browse markets</Link>
+              </p>
+            ) : (
+              <ul>
+                {book.perps.map((p) => (
+                  <li key={`${p.asset}-${p.side}`}>
+                    <Link href={`/perps/${p.asset}`} onClick={close}>
+                      <span>
+                        <b>{p.asset}-PERP</b>
+                        <i data-side={p.side === "long" ? "yes" : "no"}>
+                          {p.side === "long" ? "Long" : "Short"} {p.leverage.toFixed(1)}× · {usd(p.sizeUsd)}
+                        </i>
+                      </span>
+                      <span className={styles.amt}>
+                        <b className="num">{usd(p.collateralUsd + p.pnlUsd)}</b>
+                        <i className="num" data-pnl={p.pnlUsd >= 0 ? "up" : "down"}>
+                          {p.pnlUsd >= 0 ? "+" : "−"}
+                          {usd(Math.abs(p.pnlUsd))}
+                        </i>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+                {book.predict.map((p) => (
+                  <li key={`${p.market}-${p.side}`}>
+                    <Link href={`/markets/predict/${p.market}`} onClick={close}>
+                      <span>
+                        <b>{p.name}</b>
+                        <i data-side={p.side}>
+                          {p.side.toUpperCase()} · {p.shares.toFixed(2)} shares
+                        </i>
+                      </span>
+                      <span className={styles.amt}>
+                        <b className="num">{p.value == null ? "--" : usd(p.value)}</b>
+                        <i className="num">{p.price == null ? "--" : `${Math.round(p.price * 100)}¢`}</i>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
+            <ul>
+              <li>
+                <div>
+                  <span>
+                    <b>USDC</b>
+                    <i>{money(book.cash.usdc)} USDC</i>
+                  </span>
+                  <span className={styles.amt}>
+                    <b className="num">{usd(book.cash.usdc)}</b>
+                  </span>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <span>
+                    <b>SOL</b>
+                    <i>{book.cash.sol.toFixed(4)} SOL</i>
+                  </span>
+                  <span className={styles.amt}>
+                    <b className="num">{solPrice ? usd(solUsd) : "--"}</b>
+                  </span>
+                </div>
+              </li>
+            </ul>
+          )}
+        </div>
+
+        <footer className={styles.drawerFoot}>
+          <Link href="/portfolio" onClick={close}>
+            Full portfolio
+          </Link>
+          {embedded && (
+            <button type="button" onClick={() => exportWallet({ address: wallet })}>
+              Export wallet key
+            </button>
+          )}
+          <button type="button" className={styles.logout} onClick={() => logout()}>
+            Log out
+          </button>
+        </footer>
+      </div>
+    </dialog>
+  );
+}
+
+/** Signed-in header: points, balances (deposit and withdraw) and the wallet panel. */
 export function AccountBar() {
   const ctx = useProfile();
-  const [deposit, setDeposit] = useState(false);
+  const [sheet, setSheet] = useState<"deposit" | "withdraw" | "wallet" | null>(null);
   const wallet = ctx?.wallet;
   if (!wallet) return <span className={styles.chip}>Creating wallet…</span>;
   const p = ctx.profile;
   return (
     <div className={styles.bar}>
-      <span className={styles.chip} title={p ? `${p.streak}-day trading streak` : "Trading streak"} data-hot={(p?.streak ?? 0) > 0 || undefined}>
-        <span aria-hidden="true" className={styles.star}>
-          ★
-        </span>
-        <span className="num">{p?.streak ?? 0}</span>
-        <span className="sr-only"> day trading streak</span>
-      </span>
-      <button type="button" className={styles.chip} onClick={() => setDeposit(true)} title="USDC balance. Tap to deposit.">
-        <span aria-hidden="true" className={styles.coin} />
-        <span className="num">{money(p?.usdc ?? null)}</span>
+      <PointsChip profile={p} />
+      <BalanceChip profile={p} onDeposit={() => setSheet("deposit")} onWithdraw={() => setSheet("withdraw")} />
+      <button type="button" className={styles.chip} aria-haspopup="dialog" aria-expanded={sheet === "wallet"} onClick={() => setSheet("wallet")}>
+        <Avatar seed={wallet} />
+        <span className="num">{p?.username ? `@${p.username}` : short(wallet)}</span>
       </button>
-      <WalletMenu wallet={wallet} />
-      {deposit && <DepositSheet wallet={wallet} onClose={() => setDeposit(false)} />}
+      {sheet === "deposit" && <DepositSheet wallet={wallet} onClose={() => setSheet(null)} />}
+      {sheet === "withdraw" && <WithdrawSheet onClose={() => setSheet(null)} />}
+      {sheet === "wallet" && (
+        <WalletPanel
+          wallet={wallet}
+          profile={p}
+          onClose={() => setSheet((s) => (s === "wallet" ? null : s))}
+          onDeposit={() => setSheet("deposit")}
+          onWithdraw={() => setSheet("withdraw")}
+        />
+      )}
     </div>
   );
 }
 
-function UsernameForm({ onDone }: { onDone: () => void }) {
+export function UsernameForm({ onDone }: { onDone: () => void }) {
   const { getAccessToken } = usePrivy();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
