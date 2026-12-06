@@ -59,7 +59,7 @@ Velora puts them first:
 | Landing | `/` | Live markets in the hero, how a trade works in three panels, perps, settlement receipts, FAQ and newsletter. |
 | Markets | `/markets` | Picture cards for every live market: Kalshi markets via DFlow, Velora's own and other PREDICT markets. Search, filter by source and category, and tap YES or NO to open the ticket. |
 | Market page | `/markets/predict/[id]` | Question, description, resolution source, close time and a live quote ticket with a price-impact guard. |
-| Perps | `/perps/SOL` · `ETH` · `BTC` | Market picker with live 24h change, volume, high/low, borrow rates and free liquidity from Jupiter. CoinGecko candles, an order panel (Long/Short, collateral with a leverage pill, % of balance), and Positions, Orders and History beside an account card. |
+| Perps | `/perps/SOL` · `ETH` · `BTC` | Market picker with live 24h change, volume, high/low, borrow rates and free liquidity from Jupiter. A trading chart (1m to 1D candles with volume, moving averages, Bollinger Bands, VWAP, RSI and MACD panes, trend-line, horizontal-line and measure tools, log and percent scales, PNG export, full screen), an order panel (Long/Short, collateral with a leverage pill, % of balance), and Positions, Orders and History beside an account card. |
 | Floors | `/floors` | Downside markets on SOL, ETH and BTC, each with a fair price. Settled floors show a receipt: CoinGecko's price at expiry beside the on-chain result. |
 | Portfolio | `/portfolio` | Profile with points, streak and connected accounts (X, Google, email); total value, cash, unrealised and realised PnL; open positions, the Velora activity journal and Jupiter perps fills. |
 | Admin | `/admin` | Create, seed and resolve markets. Admin wallets only. |
@@ -180,7 +180,7 @@ Vee has no signing tool and no access to keys. It runs on any OpenAI-compatible 
 app/                 Next.js App Router pages and API routes
   api/admin/*        create · resolve · confirm markets (admin wallets only)
   api/predict/*      quote · order · confirm market trades
-  api/perps/*        prices · order · confirm · positions (Jupiter)
+  api/perps/*        prices · candles · order · confirm · positions (Jupiter)
   api/vee            Vee's tool-calling loop
 components/          UI: board, tickets, perps terminal, admin desk, Vee
 integrations/        PREDICT SDK, Jupiter perps (encoded from the on-chain IDL),
@@ -198,7 +198,8 @@ proxy.ts             serves the app host at its root when NEXT_PUBLIC_LAUNCH_URL
 | --- | --- |
 | **PREDICT pm-AMM** | Market accounts, prices and quotes, read straight from the program. Trades, market creation and resolution are user-signed instructions. |
 | **Jupiter Perpetuals** (`PERPHj…QJu`) | Position and request PDAs, plus the increase and decrease market requests. Positions are decoded from their accounts. Jupiter's public Perps API supplies 24h market stats, pool borrow rates and liquidity, and each wallet's filled trades. |
-| **CoinGecko** | `/coins/{id}/ohlc` for candles, `/coins/{id}/market_chart/range` for volatility and settlement prices, `/simple/price` for spot, and `/onchain/.../tokens/{mint}/info` for token safety. Responses are cached in Redis, so one fetch serves every visitor. |
+| **Coinbase Exchange** | Public `/products/{asset}-USD/candles` for the perps chart: 1m, 5m, 15m, 1h and 1D bars with volume, read in pages of 300 (4h is built from 1h). No key needed. |
+| **CoinGecko** | `/coins/{id}/ohlc` for the landing-page candles, `/coins/{id}/market_chart/range` for volatility and settlement prices, `/simple/price` for spot, and `/onchain/.../tokens/{mint}/info` for token safety. Responses are cached in Redis, so one fetch serves every visitor. |
 | **DFlow** | Kalshi events, prices and pictures from the metadata API; orders from the trade API; wallet verification from Proof. |
 | **Supabase** | Market metadata, profiles, trade journal, newsletter. |
 | **Upstash Redis** | Rate limits and shared caches. |

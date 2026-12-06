@@ -9,6 +9,7 @@ import { TokenIcon } from "@/components/brand/token-icon";
 import { FlowNote } from "@/components/trade/flow-note";
 import { solscan, useSignedFlow } from "@/components/trade/use-signed-flow";
 import { PerpsChart, type Candle, type ChartLine } from "./perps-chart";
+import { intervalLabel, intervalRefreshMs, intervals, type Interval } from "@/lib/chart/intervals";
 import styles from "./perps.module.css";
 
 import { perpAssetList, type Asset } from "@/lib/perps";
@@ -53,12 +54,6 @@ type Trade = {
 };
 
 const limits = { min: 10, max: 1000, maxLev: 50, minLev: 1.1 };
-const ranges = [
-  { days: "1", label: "1D" },
-  { days: "7", label: "7D" },
-  { days: "30", label: "30D" },
-  { days: "90", label: "90D" },
-] as const;
 const names: Record<Asset, string> = { SOL: "Solana", ETH: "Ethereum", BTC: "Bitcoin" };
 const usd = (n: number, digits = 2) => n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
 const priceFmt = (n: number) => usd(n, n >= 1000 ? 1 : n >= 10 ? 2 : 4);
@@ -577,10 +572,13 @@ function AccountCard({ positions, live }: { positions: Position[]; live: boolean
 
 export function Terminal({ asset, flow, initial }: { asset: Asset; flow: Flow | null; initial?: OrderInitial }) {
   const router = useRouter();
-  const [days, setDays] = useState<(typeof ranges)[number]["days"]>("1");
+  const [interval, setInterval_] = useState<Interval>("15m");
   const prices = usePoll<{ prices: Record<Asset, number>; observedAt: string }>("/api/perps/prices", 5000);
   const stats = usePoll<Stats>(`/api/perps/stats?asset=${asset}`, 20_000);
-  const chart = usePoll<{ candles: Candle[]; observedAt: string }>(`/api/candles?asset=${asset}&days=${days}`, 0);
+  const chart = usePoll<{ candles: Candle[]; asset: Asset; interval: Interval; observedAt: string }>(
+    `/api/perps/candles?asset=${asset}&interval=${interval}`,
+    intervalRefreshMs[interval],
+  );
   const [draft, setDraft] = useState<{ side: Side; liquidation: number | null }>({ side: "long", liquidation: null });
   const wallet = flow?.wallet?.address ?? null;
   const posPoll = usePoll<{ positions: Position[] }>(wallet ? `/api/perps/positions?wallet=${wallet}` : null, 6000);
@@ -611,23 +609,28 @@ export function Terminal({ asset, flow, initial }: { asset: Asset; flow: Flow | 
             <PerpsChart
               candles={chart.data.candles}
               lines={lines}
-              label={`${asset} candles, ${days} days`}
+              resetKey={`${chart.data.asset}:${chart.data.interval}`}
+              storageKey={asset}
+              label={`${asset} ${intervalLabel[interval]} candles`}
               toolbar={
                 <div className={styles.chartHead}>
-                  <div className={styles.ranges} role="group" aria-label="Chart range">
-                    {ranges.map((r) => (
-                      <button key={r.days} type="button" aria-pressed={days === r.days} onClick={() => setDays(r.days)}>
-                        {r.label}
+                  <div className={styles.ranges} role="group" aria-label="Timeframe">
+                    {intervals.map((iv) => (
+                      <button key={iv} type="button" aria-pressed={interval === iv} onClick={() => setInterval_(iv)}>
+                        {intervalLabel[iv]}
                       </button>
                     ))}
                   </div>
-                  <p className={styles.attribution}>
-                    Candles by{" "}
-                    <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">
-                      CoinGecko
-                    </a>
-                  </p>
                 </div>
+              }
+              footer={
+                <p className={styles.attribution}>
+                  {asset}-USD candles from{" "}
+                  <a href={`https://exchange.coinbase.com/trade/${asset}-USD`} target="_blank" rel="noreferrer">
+                    Coinbase
+                  </a>
+                  . Orders fill at Jupiter&apos;s oracle price.
+                </p>
               }
             />
           ) : (
