@@ -158,5 +158,5 @@ function pick(e: z.infer<typeof event>, picture?: string): Idea | null {
   if (cents < 3 || cents > 97) return null;
   const category = toCategory(e.category);
   const closeDate = new Date(best.close - day).toISOString().slice(0, 10);
-  return { line: `${best.question} | ${category} | ${picture && picture.length <= 500 ? picture : ""} | ${cents} | ${closeDate} | Same result as Kalshi market ${best.m.ticker}`, category, volume: best.volume };
+  return { line: `${best.question} | ${category} | ${picture && picture.length <= 500 && !picture.includes("|") ? picture : ""} | ${cents} | ${closeDate} | Same result as Kalshi market ${best.m.ticker}`, category, volume: best.volume };
 }
