@@ -18,7 +18,7 @@ const market = z.object({
   volume_fp: z.union([z.string(), z.number()]).nullish(),
   volume_24h_fp: z.union([z.string(), z.number()]).nullish(),
 });
-const event = z.object({ event_ticker: z.string(), title: z.string(), category: z.string().nullish(), markets: z.array(z.unknown()).nullish() });
+const event = z.object({ event_ticker: z.string(), series_ticker: z.string().nullish(), title: z.string(), category: z.string().nullish(), markets: z.array(z.unknown()).nullish() });
 
 const categoryMap: [RegExp, Category][] = [
   [/crypto/i, "crypto"],
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
       for (const raw of body.events) {
         const e = event.safeParse(raw);
         if (!e.success) continue;
-        const idea = pick(e.data, pictures.get(e.data.event_ticker));
+        const idea = pick(e.data, pictures.get(e.data.event_ticker) ?? seriesPicture(e.data.series_ticker));
         if (idea) ideas.push(idea);
       }
       cursor = body.cursor ?? "";
@@ -78,7 +78,20 @@ export async function GET(request: Request) {
     const lines: string[] = await cryptoLines().catch(() => []);
     while (lines.length < 40 && [...byCategory.values()].some((l) => l.length)) for (const list of byCategory.values()) if (list.length && lines.length < 40) lines.push(list.shift()!.line);
 
-    return Response.json({ lines, observedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
+    // Keep a picture only if it actually loads, so no market goes live with a broken image.
+    const checked = await Promise.all(
+      lines.map(async (line) => {
+        const parts = line.split(" | ");
+        if (!parts[2]) return line;
+        const ok = await fetch(parts[2], { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5000) })
+          .then((r) => r.ok && (r.headers.get("content-type") ?? "").startsWith("image/"))
+          .catch(() => false);
+        if (!ok) parts[2] = "";
+        return parts.join(" | ");
+      }),
+    );
+
+    return Response.json({ lines: checked, observedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return failure(error, [], "Couldn't load live odds from Kalshi right now.");
   }
@@ -120,11 +133,23 @@ async function cryptoLines() {
         const cents = Math.min(95, Math.max(5, Math.round((up ? normal(d) : 1 - normal(d)) * 100)));
         const when = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: date.getUTCFullYear() === year ? undefined : "numeric", timeZone: "UTC" });
         const question = `Will ${asset} be ${up ? "above" : "below"} $${target.toLocaleString("en-US")} on ${when}?`;
-        lines.push(`${question} | crypto | | ${cents} | ${date.toISOString().slice(0, 10)} | CoinGecko ${asset}/USD price at 16:00 UTC on the close date`);
+        lines.push(`${question} | crypto | ${coinPicture[asset]} | ${cents} | ${date.toISOString().slice(0, 10)} | CoinGecko ${asset}/USD price at 16:00 UTC on the close date`);
       }
     });
   }
   return lines;
+}
+
+/** Coin logos from CoinGecko's asset CDN for the price-target markets. */
+const coinPicture: Record<Asset, string> = {
+  BTC: "https://assets.coingecko.com/coins/images/1/large/bitcoin.png",
+  ETH: "https://assets.coingecko.com/coins/images/279/large/ethereum.png",
+  SOL: "https://assets.coingecko.com/coins/images/4128/large/solana.png",
+};
+
+/** Kalshi's own picture for a question series, the one its site shows beside these markets. */
+function seriesPicture(series?: string | null) {
+  return series && /^[A-Z0-9-]{2,40}$/.test(series) ? `https://kalshi-public-docs.s3.amazonaws.com/series-images-webp/${series}.webp` : undefined;
 }
 
 function pick(e: z.infer<typeof event>, picture?: string): Idea | null {
