@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { assets, realisedVolatility, spotPrices, type Asset } from "@/integrations/coingecko-data";
+import { dflowConfigured, dflowRows } from "@/integrations/venues/dflow";
 import type { Category } from "@/lib/board/types";
 import { adminWallets } from "@/lib/server/admin";
 import { rateLimit } from "@/lib/server/rate-limit";
@@ -48,6 +49,11 @@ export async function GET(request: Request) {
       return Response.json({ error: "This account has no admin wallet." }, { status: 403 });
     if (!(await rateLimit(`kalshi-ideas:${user.userId}`, 10, 300))) return Response.json({ error: "Wait a few minutes before refreshing ideas." }, { status: 429 });
 
+    // Event pictures from DFlow's Kalshi metadata, keyed by Kalshi event ticker. Lines without one use Velora's category art.
+    const pictures = new Map<string, string>();
+    if (dflowConfigured())
+      for (const row of await dflowRows().catch(() => [])) if (row.image && row.eventId) pictures.set(row.eventId, row.image);
+
     const ideas: Idea[] = [];
     let cursor = "";
     for (let page = 0; page < 10; page++) {
@@ -59,7 +65,7 @@ export async function GET(request: Request) {
       for (const raw of body.events) {
         const e = event.safeParse(raw);
         if (!e.success) continue;
-        const idea = pick(e.data);
+        const idea = pick(e.data, pictures.get(e.data.event_ticker));
         if (idea) ideas.push(idea);
       }
       cursor = body.cursor ?? "";
@@ -121,7 +127,7 @@ async function cryptoLines() {
   return lines;
 }
 
-function pick(e: z.infer<typeof event>): Idea | null {
+function pick(e: z.infer<typeof event>, picture?: string): Idea | null {
   const now = Date.now();
   const candidates = (e.markets ?? [])
     .map((m) => market.safeParse(m))
@@ -152,5 +158,5 @@ function pick(e: z.infer<typeof event>): Idea | null {
   if (cents < 3 || cents > 97) return null;
   const category = toCategory(e.category);
   const closeDate = new Date(best.close - day).toISOString().slice(0, 10);
-  return { line: `${best.question} | ${category} | | ${cents} | ${closeDate} | Same result as Kalshi market ${best.m.ticker}`, category, volume: best.volume };
+  return { line: `${best.question} | ${category} | ${picture && picture.length <= 500 ? picture : ""} | ${cents} | ${closeDate} | Same result as Kalshi market ${best.m.ticker}`, category, volume: best.volume };
 }
