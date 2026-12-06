@@ -121,7 +121,9 @@ Question | category | picture URL | YES price ¢ | close date | how it resolves
 Will BTC close above $150k on Dec 31? | crypto | https://… | 30 | 2026-12-31 | CoinGecko BTC/USD close
 ```
 
-Only the question is required. Up to 25 lines per batch; each market is created and seeded in turn (default seed $5) and your wallet signs each one.
+**Fill with live odds** adds starter lines for you: questions from Kalshi's public feed with Kalshi's live mid price as the starting YES price (closing a day before Kalshi's own close and resolving the same way), plus BTC, ETH and SOL price-target markets priced from CoinGecko spot and 30-day volatility. Edit or delete lines before you sign.
+
+Only the question is required. Up to 40 lines per batch; each market is created and seeded in turn (default seed $5) and your wallet signs each one.
 
 **To resolve:** after the close, choose **Resolve YES** or **Resolve NO** on `/admin`. Your wallet signs the resolution, it's recorded on-chain, and holders of the winning side can redeem.
 

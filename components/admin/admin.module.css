@@ -31,3 +31,6 @@
 .status[data-status="Open"] { color: #00ff6a !important; }
 .status[data-status="Awaiting resolution"] { color: #ffcf66 !important; }
 @media (max-width: 900px) { .grid, .row { grid-template-columns: 1fr; } }
+.secondary { height: 2.6rem; padding: 0 1rem; border: 0; border-radius: 12px; background: rgb(0 255 106 / 0.1); color: #4dff95; font: 600 0.88rem/1 var(--font-sans); cursor: pointer; justify-self: start; }
+.secondary:hover { background: rgb(0 255 106 / 0.18); }
+.secondary:disabled { opacity: 0.5; cursor: default; }

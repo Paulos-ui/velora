@@ -65,8 +65,8 @@ export function Hero() {
           Trade what happens next
         </h1>
         <p className={`${styles.sub} ${styles.rise}`}>
-          Prediction markets from Kalshi and Velora&apos;s own, plus Jupiter perps and price floors, all settled on
-          Solana. One sign-in, straight to your own wallet.
+          Prediction markets, Jupiter perps and price floors, all settled on Solana. One sign-in, straight to your own
+          wallet.
         </p>
         <div className={`${styles.actions} ${styles.rise}`}>
           <a href={appUrl()} className={styles.cta}>

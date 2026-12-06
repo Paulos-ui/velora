@@ -1,0 +1,156 @@
+import { z } from "zod";
+import { assets, realisedVolatility, spotPrices, type Asset } from "@/integrations/coingecko-data";
+import type { Category } from "@/lib/board/types";
+import { adminWallets } from "@/lib/server/admin";
+import { rateLimit } from "@/lib/server/rate-limit";
+import { failure } from "@/lib/server/respond";
+import { requireUser, userSolanaWallets } from "@/lib/server/session";
+
+const market = z.object({
+  ticker: z.string(),
+  title: z.string().nullish(),
+  yes_sub_title: z.string().nullish(),
+  status: z.string(),
+  close_time: z.string(),
+  yes_bid_dollars: z.string().nullish(),
+  yes_ask_dollars: z.string().nullish(),
+  volume_fp: z.union([z.string(), z.number()]).nullish(),
+  volume_24h_fp: z.union([z.string(), z.number()]).nullish(),
+});
+const event = z.object({ event_ticker: z.string(), title: z.string(), category: z.string().nullish(), markets: z.array(z.unknown()).nullish() });
+
+const categoryMap: [RegExp, Category][] = [
+  [/crypto/i, "crypto"],
+  [/election|politic/i, "politics"],
+  [/sport/i, "sports"],
+  [/econ|financ/i, "economy"],
+  [/tech|science|compan/i, "tech"],
+  [/entertain|culture|music|movie/i, "culture"],
+];
+const toCategory = (c?: string | null): Category => categoryMap.find(([re]) => re.test(c ?? ""))?.[1] ?? "world";
+const bytes = (s: string) => Buffer.byteLength(s, "utf8");
+const day = 86_400_000;
+
+type Idea = { line: string; category: Category; volume: number };
+
+export const maxDuration = 30;
+
+/**
+ * Starter markets for the admin, taken from Kalshi's public feed: one question per event, its live mid
+ * price as the starting YES price, closing a day before Kalshi's own close, resolving the same way.
+ * Returns lines for the bulk box; nothing is created until the admin signs.
+ */
+export async function GET(request: Request) {
+  try {
+    const user = await requireUser(request);
+    const admins = adminWallets();
+    if (!(await userSolanaWallets(user.userId)).some((w) => admins.includes(w)))
+      return Response.json({ error: "This account has no admin wallet." }, { status: 403 });
+    if (!(await rateLimit(`kalshi-ideas:${user.userId}`, 10, 300))) return Response.json({ error: "Wait a few minutes before refreshing ideas." }, { status: 429 });
+
+    const ideas: Idea[] = [];
+    let cursor = "";
+    for (let page = 0; page < 10; page++) {
+      const url = new URL("https://api.elections.kalshi.com/trade-api/v2/events");
+      url.search = new URLSearchParams({ status: "open", with_nested_markets: "true", limit: "200", ...(cursor ? { cursor } : {}) }).toString();
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+      if (!response.ok) throw new Error("Kalshi returned HTTP " + response.status);
+      const body = z.object({ events: z.array(z.unknown()), cursor: z.string().nullish() }).parse(await response.json());
+      for (const raw of body.events) {
+        const e = event.safeParse(raw);
+        if (!e.success) continue;
+        const idea = pick(e.data);
+        if (idea) ideas.push(idea);
+      }
+      cursor = body.cursor ?? "";
+      if (!cursor) break;
+    }
+
+    // Busiest first, then interleave categories so the board gets a real mix.
+    const byCategory = new Map<Category, Idea[]>();
+    for (const idea of ideas.sort((a, b) => b.volume - a.volume)) byCategory.set(idea.category, [...(byCategory.get(idea.category) ?? []), idea]);
+    const lines: string[] = await cryptoLines().catch(() => []);
+    while (lines.length < 40 && [...byCategory.values()].some((l) => l.length)) for (const list of byCategory.values()) if (list.length && lines.length < 40) lines.push(list.shift()!.line);
+
+    return Response.json({ lines, observedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) {
+    return failure(error, [], "Couldn't load live odds from Kalshi right now.");
+  }
+}
+
+/** Standard normal CDF (Abramowitz–Stegun 7.1.26). */
+function normal(x: number) {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x) / Math.SQRT2);
+  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(x * x) / 2);
+  return x >= 0 ? (1 + y) / 2 : (1 - y) / 2;
+}
+
+const roundTarget = (n: number) => {
+  const step = n >= 10_000 ? 5_000 : n >= 1_000 ? 100 : n >= 100 ? 10 : 1;
+  return Math.round(n / step) * step;
+};
+
+/**
+ * Velora's own crypto price markets: BTC, ETH and SOL above/below round targets, priced from CoinGecko spot and
+ * 30-day realised volatility (a log-normal estimate the market then moves away from). Resolves on CoinGecko.
+ */
+async function cryptoLines() {
+  const { data } = await spotPrices();
+  const now = Date.now();
+  const year = new Date().getUTCFullYear();
+  const dates = [new Date(Date.UTC(year, 11, 31, 16)), new Date(Date.UTC(year + 1, 2, 31, 16))].filter((d) => d.getTime() > now + 3 * day);
+  const lines: string[] = [];
+  for (const asset of ["BTC", "ETH", "SOL"] as Asset[]) {
+    const spot = data[assets[asset].id]?.usd;
+    if (!spot) continue;
+    const sigma = (await realisedVolatility(asset).catch(() => null))?.sigma ?? 0.7;
+    dates.forEach((date, i) => {
+      const years = (date.getTime() - now) / (365 * day);
+      const moves = i === 0 ? [1.1, 0.9] : [1.25, 0.75];
+      for (const move of moves) {
+        const target = roundTarget(spot * move);
+        const up = move > 1;
+        const d = (Math.log(spot / target) - (sigma * sigma * years) / 2) / (sigma * Math.sqrt(years));
+        const cents = Math.min(95, Math.max(5, Math.round((up ? normal(d) : 1 - normal(d)) * 100)));
+        const when = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: date.getUTCFullYear() === year ? undefined : "numeric", timeZone: "UTC" });
+        const question = `Will ${asset} be ${up ? "above" : "below"} $${target.toLocaleString("en-US")} on ${when}?`;
+        lines.push(`${question} | crypto | | ${cents} | ${date.toISOString().slice(0, 10)} | CoinGecko ${asset}/USD price at 16:00 UTC on the close date`);
+      }
+    });
+  }
+  return lines;
+}
+
+function pick(e: z.infer<typeof event>): Idea | null {
+  const now = Date.now();
+  const candidates = (e.markets ?? [])
+    .map((m) => market.safeParse(m))
+    .flatMap((r) => (r.success && r.data.status === "active" ? [r.data] : []))
+    .map((m) => {
+      const bid = Number(m.yes_bid_dollars),
+        ask = Number(m.yes_ask_dollars);
+      const close = Date.parse(m.close_time);
+      const question = (m.title || e.title).replace(/\|/g, "/").replace(/\s+/g, " ").trim();
+      return { m, bid, ask, close, question, volume: Number(m.volume_24h_fp ?? 0) * 20 + Number(m.volume_fp ?? 0) };
+    })
+    .filter(
+      (x) =>
+        x.bid > 0 &&
+        x.ask < 1 &&
+        x.ask - x.bid <= 0.12 &&
+        x.close > now + 3 * day &&
+        x.close < now + 400 * day &&
+        bytes(x.question) <= 64 &&
+        x.question.length >= 8 &&
+        // "When will…" / "Who will…" titles name the event, not this market's specific outcome.
+        !/^(when|who|which|what|how)\b/i.test(x.question),
+    )
+    .sort((a, b) => b.volume - a.volume);
+  const best = candidates[0];
+  if (!best) return null;
+  const cents = Math.round(((best.bid + best.ask) / 2) * 100);
+  if (cents < 3 || cents > 97) return null;
+  const category = toCategory(e.category);
+  const closeDate = new Date(best.close - day).toISOString().slice(0, 10);
+  return { line: `${best.question} | ${category} | | ${cents} | ${closeDate} | Same result as Kalshi market ${best.m.ticker}`, category, volume: best.volume };
+}

@@ -3,7 +3,7 @@ import styles from "./home.module.css";
 const questions: [string, string][] = [
   [
     "What is Velora?",
-    "A place to trade on what happens next: Kalshi and Velora's own prediction markets on Solana, Jupiter perps on SOL, ETH and BTC, and floors that pay out if a price falls. All on Solana, all from your own wallet.",
+    "A place to trade on what happens next: Velora's own prediction markets on Solana, Jupiter perps on SOL, ETH and BTC, and floors that pay out if a price falls. All on Solana, all from your own wallet.",
   ],
   [
     "Who holds my money?",

@@ -143,7 +143,7 @@ function parseBulk(text: string): BulkItem[] {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
-    .slice(0, 25)
+    .slice(0, 40)
     .map((line) => {
       const [question = "", cat = "", image = "", price = "", date = "", source = ""] = line.split("|").map((x) => x.trim());
       const category = (categories as readonly string[]).includes(cat.toLowerCase()) ? (cat.toLowerCase() as Category) : "world";
@@ -205,7 +205,24 @@ function BulkForm({ onDone }: { onDone: () => void }) {
   const [seedUsdc, setSeedUsdc] = useState("5");
   const [running, setRunning] = useState<number | null>(null);
   const [batch, setBatch] = useState(0);
+  const [ideas, setIdeas] = useState<{ loading: boolean; note: string | null }>({ loading: false, note: null });
+  const { getAccessToken } = usePrivy();
   const items = parseBulk(text);
+
+  // Fills the box with live questions and odds from Kalshi's public feed; the admin edits, then signs.
+  const fillFromKalshi = async () => {
+    setIdeas({ loading: true, note: null });
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/admin/kalshi-ideas", { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: "no-store" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? "Couldn't load live odds.");
+      setText((t) => [t.trim(), ...(body.lines as string[])].filter(Boolean).join("\n"));
+      setIdeas({ loading: false, note: `Added ${body.lines.length} markets priced from Kalshi's live odds and CoinGecko. Remove any you don't want.` });
+    } catch (e) {
+      setIdeas({ loading: false, note: e instanceof Error ? e.message : "Couldn't load live odds." });
+    }
+  };
   const valid = items.filter((i) => !i.error);
   const advance = useCallback(() => {
     setRunning((i) => {
@@ -223,7 +240,7 @@ function BulkForm({ onDone }: { onDone: () => void }) {
       <h2 id="bulk">Add many markets</h2>
       <p className={styles.hint}>
         One market per line: <code>Question | category | picture URL | YES price ¢ | close date | how it resolves</code>. Only the question is
-        required; the rest default to World, no picture, 50¢, 30 days and a general resolution note. Up to 25 at a time, each seeded with the
+        required; the rest default to World, no picture, 50¢, 30 days and a general resolution note. Up to 40 at a time, each seeded with the
         amount below and signed by your wallet in turn.
       </p>
       <label>
@@ -236,6 +253,10 @@ function BulkForm({ onDone }: { onDone: () => void }) {
           placeholder={"Will BTC close above $150k on Dec 31? | crypto | https://… | 30 | 2026-12-31 | CoinGecko BTC/USD close\nWill Arsenal win the Premier League? | sports | | 42 | 2027-05-24"}
         />
       </label>
+      <button type="button" className={styles.secondary} onClick={fillFromKalshi} disabled={ideas.loading || running != null}>
+        {ideas.loading ? "Reading live odds…" : "Fill with live odds"}
+      </button>
+      {ideas.note && <p className={styles.hint}>{ideas.note}</p>}
       <label>
         Seed per market (USDC)
         <input inputMode="decimal" value={seedUsdc} disabled={running != null} onChange={(e) => setSeedUsdc(e.target.value)} />

@@ -12,7 +12,8 @@ export async function predictRows(): Promise<BoardRow[]> {
   const admins = new Set(adminWallets());
   const [{ markets }, meta] = await Promise.all([predictMarkets(), marketMeta()]);
   return markets
-    .filter((m) => m.status === "Open" && m.name.length >= 4 && m.price != null)
+    // Other builders' test markets ("canary", "test", "demo") stay off the board.
+    .filter((m) => m.status === "Open" && m.name.length >= 4 && m.price != null && (admins.has(m.authority) || !/\b(test|testing|canary|demo|debug|private)\b/i.test(m.name)))
     .map((m) => {
       const saved = meta.get(m.id);
       const yes = clampPrice(m.price);
