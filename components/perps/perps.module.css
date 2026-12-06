@@ -28,13 +28,6 @@
 .pickerMenu a > .num { font-size: 0.82rem; color: #dfe7e2; }
 .pickerMenu a:hover, .pickerMenu [aria-selected="true"] a { background: rgb(0 255 106 / 0.07); }
 .pickerNote { padding: 0.55rem 0.6rem 0.35rem; font-size: 0.7rem; color: var(--color-muted); }
-.glyph {
-  display: inline-grid; place-items: center; flex: none; border-radius: 50%; font-weight: 700; line-height: 1; color: #fff;
-  background: #2b3a33;
-}
-.glyph[data-asset="SOL"] { background: linear-gradient(135deg, #9945ff, #14f195); }
-.glyph[data-asset="ETH"] { background: linear-gradient(135deg, #8c8cff, #4f5fd1); }
-.glyph[data-asset="BTC"] { background: #f7931a; }
 
 .mark { display: grid; gap: 0.25rem; flex: none; padding-right: 1.4rem; border-right: 1px solid rgb(255 255 255 / 0.07); }
 .mark b { font: 600 1.25rem/1 var(--font-sans); letter-spacing: -0.01em; color: #f3f7f4; }
@@ -47,12 +40,12 @@
 .terminal [data-tone="down"] { color: var(--color-no) !important; }
 
 /* ── Chart ── */
-.chartWrap { grid-area: chart; display: grid; grid-template-rows: auto 1fr; min-height: 520px; padding: 0.6rem 0.7rem 0.5rem; min-width: 0; }
-.chartHead { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0 0.1rem 0.5rem; }
+.chartWrap { grid-area: chart; display: grid; grid-template-rows: 1fr; min-height: 540px; padding: 0.6rem 0.7rem 0.5rem; min-width: 0; }
+.chartHead { display: flex; align-items: center; gap: 0.9rem; flex: 1; min-width: 0; }
 .ranges { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgb(255 255 255 / 0.04); }
 .ranges button { padding: 0.38rem 0.65rem; border-radius: 7px; font: 600 0.72rem/1 var(--font-sans); color: var(--color-muted); }
 .ranges button[aria-pressed="true"] { background: rgb(255 255 255 / 0.1); color: #f3f7f4; }
-.chart { position: relative; min-height: 440px; }
+.chart { position: relative; min-height: 460px; height: 100%; }
 .attribution { font-size: 0.7rem; color: var(--color-muted); }
 .attribution a { color: #dfe7e2; text-decoration: underline; text-underline-offset: 2px; }
 
@@ -76,7 +69,6 @@
 .payRow input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: 600 1.35rem/1 var(--font-sans); color: #f3f7f4; }
 .payRow input::placeholder { color: var(--color-muted-ink); }
 .token { display: inline-flex; align-items: center; gap: 0.35rem; font: 600 0.78rem/1 var(--font-sans); color: #dfe7e2; }
-.coin { width: 1rem; height: 1rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #8fd0ff, #2775ca 70%); }
 .levPill {
   padding: 0.38rem 0.6rem; border-radius: 999px; background: rgb(0 255 106 / 0.12); color: #4dff95;
   font: 600 0.76rem/1 var(--font-sans); transition: background 160ms;

@@ -1,29 +1,29 @@
 /* ── Toolbar: category pills left, search and layout icons right ── */
-.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.9rem; padding: 0 1rem 1.6rem; }
-.pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0 1rem 1.4rem; }
+.pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .pill {
-  height: 2.6rem; padding: 0 1.15rem; border-radius: 999px; border: 0;
+  height: 2.1rem; padding: 0 0.95rem; border-radius: 999px; border: 0;
   background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
-  font: 500 0.95rem/1 var(--font-sans); color: #c9d3ce; cursor: pointer;
+  font: 500 0.82rem/1 var(--font-sans); color: #c9d3ce; cursor: pointer;
   transition: background 160ms, color 160ms, box-shadow 160ms;
 }
 .pill:hover { color: #f3f7f4; box-shadow: inset 0 0 0 1px rgb(0 255 106 / 0.35); }
 .pill[aria-pressed="true"] { background: var(--color-accent); color: var(--color-board); box-shadow: none; font-weight: 600; }
 .right { display: flex; align-items: center; gap: 0.6rem; }
 .search {
-  width: 11rem; height: 2.6rem; padding: 0 0.95rem; border-radius: 999px; border: 0;
-  background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); color: #f3f7f4; font: 500 0.9rem/1 var(--font-sans);
+  width: 10rem; height: 2.1rem; padding: 0 0.85rem; border-radius: 999px; border: 0;
+  background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); color: #f3f7f4; font: 500 0.8rem/1 var(--font-sans);
 }
 .search::placeholder { color: var(--color-muted); }
 .search:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--color-accent); }
-.toggle, .icons { display: inline-flex; gap: 2px; padding: 4px; border-radius: 12px; background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); }
+.toggle, .icons { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); }
 .toggle button { padding: 0.5rem 0.75rem; border-radius: 9px; font: 600 0.78rem/1 var(--font-sans); color: var(--color-muted); }
-.icons button { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 9px; color: var(--color-muted); }
+.icons button { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 7px; color: var(--color-muted); }
 .icons svg { fill: currentColor; }
 .toggle button[aria-pressed="true"], .icons button[aria-pressed="true"] { background: rgb(255 255 255 / 0.1); color: #f3f7f4; }
 
 /* ── Cards: picture, then question + chip + description, then YES / NO beside the chance ── */
-.grid { list-style: none; margin: 0; padding: 0 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 1.6rem; }
+.grid { list-style: none; margin: 0; padding: 0 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.2rem; }
 .card {
   position: relative; display: flex; flex-direction: column; padding: 6px; border-radius: 18px;
   background: linear-gradient(180deg, #10241b, #0c1b14);
@@ -39,10 +39,10 @@
   background: rgb(9 18 13 / 0.72); backdrop-filter: blur(8px); font: 600 0.62rem/1 var(--font-mono); letter-spacing: 0.1em; color: #dfe7e2;
 }
 
-.body { display: flex; flex-direction: column; gap: 0.7rem; flex: 1; padding: 1rem 0.95rem 0.95rem; }
+.body { display: flex; flex-direction: column; gap: 0.55rem; flex: 1; padding: 0.85rem 0.8rem 0.8rem; }
 .head { display: flex; align-items: flex-start; gap: 0.6rem; }
 .title {
-  font: 600 1.28rem/1.25 var(--font-sans); letter-spacing: -0.015em; color: #f3f7f4;
+  font: 600 1.05rem/1.3 var(--font-sans); letter-spacing: -0.01em; color: #f3f7f4;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 /* The title link covers the card; the YES / NO links sit above it. */
@@ -55,24 +55,24 @@
 }
 .card[data-own] .chip { background: var(--color-accent); color: var(--color-board); }
 .blurb {
-  font: 400 0.95rem/1.45 var(--font-sans); color: var(--color-muted);
+  font: 400 0.82rem/1.45 var(--font-sans); color: var(--color-muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 
 .foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.8rem; margin-top: auto; padding-top: 0.5rem; }
 .sides { position: relative; z-index: 2; display: flex; gap: 0.45rem; }
 .buy {
-  display: inline-flex; align-items: center; gap: 0.45rem; height: 2.3rem; padding: 0 0.85rem; border-radius: 999px;
-  font: 600 0.85rem/1 var(--font-sans); transition: background 160ms, color 160ms;
+  display: inline-flex; align-items: center; gap: 0.4rem; height: 2rem; padding: 0 0.75rem; border-radius: 999px;
+  font: 600 0.76rem/1 var(--font-sans); transition: background 160ms, color 160ms;
 }
-.buy b { font: 700 0.85rem/1 var(--font-mono); }
+.buy b { font: 700 0.76rem/1 var(--font-mono); }
 .buy[data-side="yes"] { background: rgb(0 255 106 / 0.12); color: #4dff95; }
 .buy[data-side="no"] { background: rgb(255 107 87 / 0.12); color: var(--color-no); }
 .buy[data-side="yes"]:hover { background: var(--color-yes); color: var(--color-board); }
 .buy[data-side="no"]:hover { background: var(--color-no); color: var(--color-board); }
 .stat { display: grid; justify-items: end; gap: 0.3rem; }
-.stat i { font: normal 400 0.75rem/1 var(--font-sans); color: var(--color-muted); white-space: nowrap; }
-.stat b { font: 700 1.3rem/1 var(--font-sans); letter-spacing: -0.01em; }
+.stat i { font: normal 400 0.68rem/1 var(--font-sans); color: var(--color-muted); white-space: nowrap; }
+.stat b { font: 700 1.1rem/1 var(--font-sans); letter-spacing: -0.01em; }
 .stat b[data-tone="yes"] { color: #2fe38a; }
 .stat b[data-tone="no"] { color: var(--color-no); }
 
@@ -80,7 +80,7 @@
 .more:hover { box-shadow: inset 0 0 0 1px var(--color-accent); }
 .empty {
   margin: 0 1rem; padding: 3.5rem 1.5rem; border-radius: 18px; text-align: center;
-  background: rgb(255 255 255 / 0.02); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); color: var(--color-muted); font: 500 1rem/1.5 var(--font-sans);
+  background: rgb(255 255 255 / 0.02); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); color: var(--color-muted); font: 500 0.86rem/1.5 var(--font-sans);
 }
 
 @media (max-width: 720px) {

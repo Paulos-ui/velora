@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SignInButton } from "@/components/auth/sign-in-button";
 import { DepositSheet, useProfile } from "@/components/account/account";
+import { TokenIcon } from "@/components/brand/token-icon";
 import { FlowNote } from "@/components/trade/flow-note";
 import { solscan, useSignedFlow } from "@/components/trade/use-signed-flow";
 import { PerpsChart, type Candle, type ChartLine } from "./perps-chart";
@@ -94,13 +95,7 @@ function usePoll<T>(url: string | null, ms: number) {
 /** Liquidation before fees and maintenance margin: the real level sits slightly closer to entry. */
 const roughLiquidation = (entry: number, leverage: number, side: Side) => (side === "long" ? entry * (1 - 1 / leverage) : entry * (1 + 1 / leverage));
 
-export function TokenGlyph({ asset, size = 28 }: { asset: string; size?: number }) {
-  return (
-    <span className={styles.glyph} data-asset={asset} style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden="true">
-      {asset === "SOL" ? "◎" : asset === "ETH" ? "Ξ" : asset === "BTC" ? "₿" : asset.slice(0, 1)}
-    </span>
-  );
-}
+const TokenGlyph = ({ asset, size = 28 }: { asset: string; size?: number }) => <TokenIcon symbol={asset} size={size} />;
 
 /* ── Header: market picker and live 24h stats ── */
 
@@ -308,7 +303,7 @@ function OrderPanel({
             onChange={(e) => setCollateral(e.target.value.replace(/[^\d.]/g, "").slice(0, 8))}
           />
           <span className={styles.token}>
-            <span className={styles.coin} aria-hidden="true" />
+            <TokenIcon symbol="USDC" size={18} />
             USDC
           </span>
           <button type="button" className={styles.levPill} aria-expanded={levOpen} onClick={() => setLevOpen((o) => !o)} data-hot={leverage >= 20 || undefined}>
@@ -611,24 +606,30 @@ export function Terminal({ asset, flow, initial }: { asset: Asset; flow: Flow | 
       <StatsBar asset={asset} price={price} prices={prices.data?.prices ?? null} stats={stats.data} />
 
       <section className={styles.chartWrap} aria-label={`${asset} price chart`}>
-        <div className={styles.chartHead}>
-          <div className={styles.ranges} role="group" aria-label="Chart range">
-            {ranges.map((r) => (
-              <button key={r.days} type="button" aria-pressed={days === r.days} onClick={() => setDays(r.days)}>
-                {r.label}
-              </button>
-            ))}
-          </div>
-          <p className={styles.attribution}>
-            Candles by{" "}
-            <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">
-              CoinGecko
-            </a>
-          </p>
-        </div>
         <div className={styles.chart}>
           {chart.data?.candles?.length ? (
-            <PerpsChart candles={chart.data.candles} lines={lines} label={`${asset} candles, ${days} days`} />
+            <PerpsChart
+              candles={chart.data.candles}
+              lines={lines}
+              label={`${asset} candles, ${days} days`}
+              toolbar={
+                <div className={styles.chartHead}>
+                  <div className={styles.ranges} role="group" aria-label="Chart range">
+                    {ranges.map((r) => (
+                      <button key={r.days} type="button" aria-pressed={days === r.days} onClick={() => setDays(r.days)}>
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className={styles.attribution}>
+                    Candles by{" "}
+                    <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">
+                      CoinGecko
+                    </a>
+                  </p>
+                </div>
+              }
+            />
           ) : (
             <p className={styles.empty}>{chart.error ? `Chart unavailable: ${chart.error}` : "Loading candles…"}</p>
           )}

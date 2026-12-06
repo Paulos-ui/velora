@@ -7,6 +7,7 @@ import { useExportWallet, useFundWallet, useWallets } from "@privy-io/react-auth
 import { FlowNote } from "@/components/trade/flow-note";
 import { useSignedFlow } from "@/components/trade/use-signed-flow";
 import { pointRules, pointsFrom } from "@/lib/points";
+import { TokenIcon } from "@/components/brand/token-icon";
 import styles from "./account.module.css";
 
 type Profile = {
@@ -275,7 +276,7 @@ function BalanceChip({ profile, onDeposit, onWithdraw }: { profile: Profile | nu
   return (
     <div className={styles.popWrap} ref={ref}>
       <button type="button" className={styles.chip} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
-        <span aria-hidden="true" className={styles.coin} />
+        <TokenIcon symbol="USDC" size={18} />
         <span className="num">{money(profile?.usdc ?? null)}</span>
         <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" className={styles.caret}>
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -285,7 +286,7 @@ function BalanceChip({ profile, onDeposit, onWithdraw }: { profile: Profile | nu
         <div className={styles.pop} role="dialog" aria-label="Balances">
           <ul className={styles.assets}>
             <li>
-              <span aria-hidden="true" className={styles.coin} />
+              <TokenIcon symbol="USDC" size={18} />
               <span>
                 <b>USDC</b>
                 <i>USD Coin</i>
@@ -296,7 +297,7 @@ function BalanceChip({ profile, onDeposit, onWithdraw }: { profile: Profile | nu
               </span>
             </li>
             <li>
-              <span aria-hidden="true" className={styles.sol} />
+              <TokenIcon symbol="SOL" size={18} />
               <span>
                 <b>SOL</b>
                 <i>For network fees</i>
@@ -344,6 +345,89 @@ function Avatar({ seed, size = 22 }: { seed: string; size?: number }) {
       aria-hidden="true"
       style={{ width: size, height: size, background: `conic-gradient(from ${hue}deg, #00ff6a, hsl(${hue} 70% 45%), #0f8a52, #00ff6a)` }}
     />
+  );
+}
+
+type Note = { desk: string; side: string; amount_raw: string; signature: string | null; status: string; created_at: string };
+const deskName: Record<string, string> = { predict: "Prediction", perps: "Perps", dflow: "Kalshi" };
+
+/** The bell: the latest trades Velora recorded for this account, newest first. */
+function NotificationsChip() {
+  const { getAccessToken } = usePrivy();
+  const { open, setOpen, ref } = usePopover();
+  const [notes, setNotes] = useState<Note[] | null>(null);
+  const [seen, setSeen] = useState(0);
+
+  useEffect(() => {
+    setSeen(Number(localStorage.getItem("velora:notes-seen") ?? 0));
+    let live = true;
+    const load = async () => {
+      const token = await getAccessToken();
+      if (!token) return;
+      const body = await fetch("/api/trades", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" })
+        .then((r) => r.json())
+        .catch(() => null);
+      if (live && Array.isArray(body?.trades)) setNotes((body.trades as Note[]).filter((t) => t.status !== "pending").slice(0, 12));
+    };
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [getAccessToken]);
+
+  const newest = notes?.[0] ? Date.parse(notes[0].created_at) : 0;
+  const unread = newest > seen;
+  const toggle = () => {
+    setOpen((o) => !o);
+    if (newest) {
+      localStorage.setItem("velora:notes-seen", String(newest));
+      setSeen(newest);
+    }
+  };
+
+  return (
+    <div className={styles.popWrap} ref={ref}>
+      <button type="button" className={`${styles.chip} ${styles.bell}`} aria-expanded={open} aria-haspopup="dialog" aria-label={unread ? "Notifications, new activity" : "Notifications"} onClick={toggle}>
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <path d="M10 2.5a5 5 0 0 0-5 5v2.7L3.6 13a.7.7 0 0 0 .6 1h11.6a.7.7 0 0 0 .6-1L15 10.2V7.5a5 5 0 0 0-5-5zM8 15.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+        </svg>
+        {unread && <span className={styles.dot} aria-hidden="true" />}
+      </button>
+      {open && (
+        <div className={styles.pop} role="dialog" aria-label="Notifications">
+          <b className={styles.popTitle}>Notifications</b>
+          {!notes ? (
+            <p className={styles.popNote}>Loading…</p>
+          ) : notes.length === 0 ? (
+            <p className={styles.popNote}>Nothing yet. Your trades show up here once they land on Solana.</p>
+          ) : (
+            <ul className={styles.notes}>
+              {notes.map((n, i) => (
+                <li key={`${n.signature ?? "x"}-${i}`}>
+                  <span className={styles.noteDot} data-status={n.status} aria-hidden="true" />
+                  <span>
+                    <b>
+                      {deskName[n.desk] ?? n.desk} · {n.side.replace(":", " ").replace(/\b\w/g, (c) => c.toUpperCase())}
+                      {n.amount_raw !== "0" ? ` · ${usd(Number(n.amount_raw) / 1e6)}` : ""}
+                    </b>
+                    <i>
+                      {n.status === "confirmed" ? "Confirmed" : "Failed"} · {new Date(n.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </i>
+                  </span>
+                  {n.signature && (
+                    <a href={`https://solscan.io/tx/${n.signature}`} target="_blank" rel="noreferrer" aria-label="View on Solscan">
+                      ↗
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -488,6 +572,7 @@ function WalletPanel({ wallet, profile, onClose, onDeposit, onWithdraw }: { wall
             <ul>
               <li>
                 <div>
+                  <TokenIcon symbol="USDC" size={26} />
                   <span>
                     <b>USDC</b>
                     <i>{money(book.cash.usdc)} USDC</i>
@@ -499,6 +584,7 @@ function WalletPanel({ wallet, profile, onClose, onDeposit, onWithdraw }: { wall
               </li>
               <li>
                 <div>
+                  <TokenIcon symbol="SOL" size={26} />
                   <span>
                     <b>SOL</b>
                     <i>{book.cash.sol.toFixed(4)} SOL</i>
@@ -545,6 +631,7 @@ export function AccountBar() {
         <Avatar seed={wallet} />
         <span className="num">{p?.username ? `@${p.username}` : short(wallet)}</span>
       </button>
+      <NotificationsChip />
       {sheet === "deposit" && <DepositSheet wallet={wallet} onClose={() => setSheet(null)} />}
       {sheet === "withdraw" && <WithdrawSheet onClose={() => setSheet(null)} />}
       {sheet === "wallet" && (
