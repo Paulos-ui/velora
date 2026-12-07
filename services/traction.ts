@@ -2,6 +2,7 @@ import "server-only";
 import { Redis } from "@upstash/redis";
 import { predictMarkets } from "@/integrations/predict";
 import { marketTrades, type MarketTrade } from "@/integrations/predict-activity";
+import { predictRows } from "@/integrations/venues/predict";
 import { adminWallets } from "@/lib/server/admin";
 import { hasRedis } from "@/lib/server/redis-env";
 
@@ -42,14 +43,16 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 
 async function compute(): Promise<Traction> {
   const admins = adminWallets();
-  const { markets } = await predictMarkets();
+  const [{ markets }, board] = await Promise.all([predictMarkets(), predictRows()]);
   const ours = markets.filter((m) => admins.includes(m.authority));
+  // Counted as the board shows them: a question created twice is one market.
+  const listed = board.filter((r) => r.byVelora);
   const perMarket = await mapLimit(ours, 5, (m) => marketTrades(m.id, 300).catch((): MarketTrade[] => []));
   const trades = perMarket.flat();
   const adminSet = new Set(admins);
   return {
-    markets: ours.length,
-    open: ours.filter((m) => m.status === "Open").length,
+    markets: listed.length,
+    open: listed.filter((r) => r.tradable).length,
     trades: trades.length,
     traders: new Set(trades.map((t) => t.wallet).filter((w) => !adminSet.has(w))).size,
     volumeUsd: Math.round(trades.reduce((s, t) => s + t.usd, 0) * 100) / 100,
