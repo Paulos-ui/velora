@@ -9,6 +9,7 @@ import { useSignedFlow } from "@/components/trade/use-signed-flow";
 import { pointRules, pointsFrom } from "@/lib/points";
 import { TokenIcon } from "@/components/brand/token-icon";
 import { AdminStrip } from "@/components/admin/admin-cta";
+import { WalletAvatar } from "./wallet-avatar";
 import styles from "./account.module.css";
 
 type Profile = {
@@ -338,15 +339,8 @@ function BalanceChip({ profile, onDeposit, onWithdraw }: { profile: Profile | nu
 }
 
 function Avatar({ seed, size = 22 }: { seed: string; size?: number }) {
-  // A small mark drawn from the wallet address, so each account looks a little different.
-  const hue = [...seed.slice(0, 8)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
-  return (
-    <span
-      className={styles.avatar}
-      aria-hidden="true"
-      style={{ width: size, height: size, background: `conic-gradient(from ${hue}deg, #00ff6a, hsl(${hue} 70% 45%), #0f8a52, #00ff6a)` }}
-    />
-  );
+  // Each wallet gets its own Velora character, drawn from its address.
+  return <WalletAvatar seed={seed} size={size} className={styles.avatar} />;
 }
 
 type Note = { desk: string; side: string; amount_raw: string; signature: string | null; status: string; created_at: string };

@@ -18,3 +18,4 @@
   .trades li { grid-template-columns: 1fr auto; }
   .trades li > span:first-child, .trades li > span:nth-child(3) { display: none; }
 }
+.who { display: inline-flex; align-items: center; gap: 0.45rem; }

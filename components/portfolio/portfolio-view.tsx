@@ -6,6 +6,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import { useWallets } from "@privy-io/react-auth/solana";
 import { SignInButton } from "@/components/auth/sign-in-button";
 import { UsernameForm, useProfile } from "@/components/account/account";
+import { WalletAvatar } from "@/components/account/wallet-avatar";
 import { solscan } from "@/components/trade/use-signed-flow";
 import { pointsFrom } from "@/lib/points";
 import styles from "./portfolio.module.css";
@@ -63,11 +64,10 @@ function ProfileCard({ wallet }: { wallet: string }) {
   const [copied, setCopied] = useState(false);
   const p = ctx?.profile;
   const points = pointsFrom({ trades: p?.trades ?? 0, volumeUsd: p?.volumeUsd ?? 0, streak: p?.streak ?? 0, username: Boolean(p?.username), x: Boolean(user?.twitter) });
-  const hue = [...wallet.slice(0, 8)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   return (
     <section className={styles.profile} aria-label="Profile">
       <div className={styles.idRow}>
-        <span className={styles.avatar} style={{ background: `conic-gradient(from ${hue}deg, #00ff6a, hsl(${hue} 70% 45%), #0f8a52, #00ff6a)` }} aria-hidden="true" />
+        <WalletAvatar seed={wallet} size={46} className={styles.avatar} />
         <div className={styles.idText}>
           <b>{p?.username ? `@${p.username}` : "Unnamed trader"}</b>
           <span>

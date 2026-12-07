@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AreaSeries, ColorType, CrosshairMode, LineStyle, createChart, type UTCTimestamp } from "lightweight-charts";
+import { WalletAvatar } from "@/components/account/wallet-avatar";
 import { solscan } from "@/components/trade/use-signed-flow";
 import styles from "./market-activity.module.css";
 
@@ -119,7 +120,10 @@ export function RecentTrades({ market }: { market: string }) {
         <ul>
           {trades.slice(0, 15).map((t) => (
             <li key={t.signature}>
-              <span className="num">{short(t.wallet)}</span>
+              <span className={`num ${styles.who}`}>
+                <WalletAvatar seed={t.wallet} size={18} />
+                {short(t.wallet)}
+              </span>
               <span>
                 {t.action === "buy" ? "bought" : "sold"} <b data-side={t.side}>{t.side === "yes" ? "Yes" : "No"}</b>
               </span>
