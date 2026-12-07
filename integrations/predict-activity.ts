@@ -30,11 +30,12 @@ function delta(tx: ParsedTransactionWithMeta, owner: string, mint: string) {
  * many shares, for how much USDC. Liquidity, resolution and claim transactions are left out.
  */
 export function marketTrades(market: string, limit = 60): Promise<MarketTrade[]> {
-  const hit = cache.get(market);
+  const key = `${market}:${limit}`;
+  const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 30_000) return hit.value;
   const value = load(market, limit);
-  cache.set(market, { at: Date.now(), value });
-  value.catch(() => cache.delete(market));
+  cache.set(key, { at: Date.now(), value });
+  value.catch(() => cache.delete(key));
   if (cache.size > 200) cache.delete(cache.keys().next().value as string);
   return value;
 }

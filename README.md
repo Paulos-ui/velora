@@ -108,6 +108,8 @@ Every PREDICT market has its own page at `/markets/predict/<market address>`:
 
 Closed and resolved markets leave the board, but their pages stay open so holders can claim.
 
+The Markets page opens with a live strip of Velora's own activity: open markets, traders, trades and USDC volume across every market created by the admin wallet, read from Solana (`/api/traction`, refreshed at most every two minutes) and linked to the creator wallet on Solscan. Velora's admin wallets are not counted as traders.
+
 ## Kalshi markets via DFlow
 
 DFlow tokenises Kalshi markets as SPL tokens on Solana. Velora lists active Kalshi events (with their pictures) from DFlow's metadata API and trades them in-app:
