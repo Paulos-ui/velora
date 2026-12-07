@@ -57,7 +57,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
   const [resolutionSource, setResolutionSource] = useState("");
   const [closesAt, setClosesAt] = useState(inAWeek);
   const [startPrice, setStartPrice] = useState(50);
-  const [seedUsdc, setSeedUsdc] = useState("5");
+  const [seedUsdc, setSeedUsdc] = useState("1");
   const tooLong = bytes(question) > 64;
 
   useEffect(() => {
@@ -210,7 +210,7 @@ function BulkRow({ item, seedUsdc, active, onFinished }: { item: BulkItem; seedU
 
 function BulkForm({ onDone }: { onDone: () => void }) {
   const [text, setText] = useState("");
-  const [seedUsdc, setSeedUsdc] = useState("5");
+  const [seedUsdc, setSeedUsdc] = useState("1");
   const [running, setRunning] = useState<number | null>(null);
   const [batch, setBatch] = useState(0);
   const [ideas, setIdeas] = useState<{ loading: boolean; note: string | null }>({ loading: false, note: null });
@@ -248,7 +248,7 @@ function BulkForm({ onDone }: { onDone: () => void }) {
       <h2 id="bulk">Add many markets</h2>
       <p className={styles.hint}>
         One market per line: <code>Question | category | picture URL | YES price ¢ | close date | how it resolves</code>. Only the question is
-        required; the rest default to World, no picture, 50¢, 30 days and a general resolution note. Up to 40 at a time, each seeded with the
+        required; the rest default to World, no picture, 50¢, 30 days and a general resolution note. “Fill with live odds” suggests 20 across all seven categories; you can paste up to 40. Each is seeded with the
         amount below and signed by your wallet in turn.
       </p>
       <label>

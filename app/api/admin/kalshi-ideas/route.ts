@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assets, realisedVolatility, spotPrices, type Asset } from "@/integrations/coingecko-data";
 import { dflowConfigured, dflowRows } from "@/integrations/venues/dflow";
-import type { Category } from "@/lib/board/types";
+import { categories, type Category } from "@/lib/board/types";
 import { adminWallets } from "@/lib/server/admin";
 import { rateLimit } from "@/lib/server/rate-limit";
 import { failure } from "@/lib/server/respond";
@@ -31,6 +31,8 @@ const categoryMap: [RegExp, Category][] = [
 const toCategory = (c?: string | null): Category => categoryMap.find(([re]) => re.test(c ?? ""))?.[1] ?? "world";
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
 const day = 86_400_000;
+/** How many markets "Fill with live odds" suggests: about three per category at $1 each. */
+const FILL = 20;
 
 type Idea = { line: string; category: Category; volume: number };
 
@@ -72,11 +74,16 @@ export async function GET(request: Request) {
       if (!cursor) break;
     }
 
-    // Busiest first, then interleave categories so the board gets a real mix.
-    const byCategory = new Map<Category, Idea[]>();
-    for (const idea of ideas.sort((a, b) => b.volume - a.volume)) byCategory.set(idea.category, [...(byCategory.get(idea.category) ?? []), idea]);
-    const lines: string[] = await cryptoLines().catch(() => []);
-    while (lines.length < 40 && [...byCategory.values()].some((l) => l.length)) for (const list of byCategory.values()) if (list.length && lines.length < 40) lines.push(list.shift()!.line);
+    // Busiest first, then take one from each category in turn so all seven are covered (about three each).
+    const byCategory = new Map<Category, string[]>(categories.map((c) => [c, []]));
+    // Coin price lines lead the crypto list, alternating BTC, ETH, SOL so the first picks are three different coins.
+    const coins = await cryptoLines().catch((): string[] => []);
+    const perCoin = ["BTC", "ETH", "SOL"].map((a) => coins.filter((l) => l.startsWith(`Will ${a} `)));
+    for (let i = 0; perCoin.some((l) => l.length > i); i++) for (const list of perCoin) if (list[i]) byCategory.get("crypto")!.push(list[i]);
+    for (const idea of ideas.sort((a, b) => b.volume - a.volume)) byCategory.get(idea.category)!.push(idea.line);
+    const lines: string[] = [];
+    while (lines.length < FILL && [...byCategory.values()].some((l) => l.length))
+      for (const list of byCategory.values()) if (list.length && lines.length < FILL) lines.push(list.shift()!);
 
     // Keep a picture only if it actually loads, so no market goes live with a broken image.
     const checked = await Promise.all(
