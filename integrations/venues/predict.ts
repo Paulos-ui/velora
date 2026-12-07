@@ -41,10 +41,19 @@ function toRow(m: Market, meta: Meta, admins: Set<string>): BoardRow {
 export async function predictRows(): Promise<BoardRow[]> {
   const admins = new Set(adminWallets());
   const [{ markets }, meta] = await Promise.all([predictMarkets(), marketMeta()]);
-  return markets
+  const rows = markets
     // Other builders' test markets ("canary", "test", "demo") stay off the board.
     .filter((m) => m.status === "Open" && m.name.length >= 4 && m.price != null && (admins.has(m.authority) || !/\b(test|testing|canary|demo|debug|private)\b/i.test(m.name)))
     .map((m) => toRow(m, meta, admins));
+  // A question Velora created twice (a retried signature) shows once: the lowest account address is kept, so the choice is stable.
+  const keep = new Map<string, string>();
+  for (const r of rows) {
+    if (!r.byVelora) continue;
+    const key = r.eventTitle.trim().toLowerCase();
+    const current = keep.get(key);
+    if (!current || r.id < current) keep.set(key, r.id);
+  }
+  return rows.filter((r) => !r.byVelora || keep.get(r.eventTitle.trim().toLowerCase()) === r.id);
 }
 
 /** One PREDICT market in any state (open, awaiting resolution or resolved), so its page and claims keep working. */
