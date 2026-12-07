@@ -362,7 +362,8 @@ function NotificationsChip() {
       const body = await fetch("/api/trades", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" })
         .then((r) => r.json())
         .catch(() => null);
-      if (live && Array.isArray(body?.trades)) setNotes((body.trades as Note[]).filter((t) => t.status !== "pending").slice(0, 12));
+      // Orders are journaled as "built" before the wallet signs and as "pending" while they land; only settled outcomes belong here.
+      if (live && Array.isArray(body?.trades)) setNotes((body.trades as Note[]).filter((t) => t.status === "confirmed" || t.status === "failed").slice(0, 12));
     };
     load();
     const timer = window.setInterval(load, 60_000);
