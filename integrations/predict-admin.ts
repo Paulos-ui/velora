@@ -128,7 +128,8 @@ export async function buildRecover(p: { authority: string; market: string; step:
       : [],
   );
   const usdcAta = createAssociatedTokenAccountIdempotentInstruction(authority, getAssociatedTokenAddressSync(collateral, authority, true), authority, collateral);
-  const budget = ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 });
+  // Withdrawing liquidity uses about 510k compute units on mainnet (measured), above the 200k default.
+  const budget = ComputeBudgetProgram.setComputeUnitLimit({ units: 1_000_000 });
 
   if (p.step === "withdraw") {
     if (BigInt(funds.lpShares) <= 0n) throw new AdminRejected("No liquidity left to withdraw in this market.");
