@@ -2,7 +2,15 @@
 .title { font: 600 clamp(1.8rem, 3vw, 2.3rem)/1.1 var(--font-sans); letter-spacing: -0.025em; color: #f3f7f4; }
 .state { padding: 1.6rem 0.4rem; font-size: 0.8rem; line-height: 1.55; color: var(--color-muted); }
 .state a { color: var(--color-accent); }
-.gate { display: grid; gap: 1rem; max-width: 46ch; font-size: 0.92rem; color: var(--color-muted); line-height: 1.6; }
+.preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.7rem; margin: 0.4rem 0; padding: 0; list-style: none; }
+.preview li { display: grid; align-content: start; gap: 0.35rem; padding: 1rem 1.1rem; border-radius: 14px; background: rgb(255 255 255 / 0.025); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.preview b { font: 600 0.88rem/1.2 var(--font-sans); color: #f3f7f4; }
+.preview span { font-size: 0.8rem; line-height: 1.5; }
+.gate > p { max-width: 46ch; }
+.gateActions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.browse { display: inline-flex; align-items: center; height: 2.6rem; padding: 0 1.2rem; border-radius: 11px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); color: #e6ede9; font: 600 0.84rem/1 var(--font-sans); text-decoration: none; }
+.browse:hover { background: rgb(255 255 255 / 0.05); }
+.gate { display: grid; gap: 1rem; max-width: 60rem; font-size: 0.92rem; color: var(--color-muted); line-height: 1.6; }
 .signIn { justify-self: start; height: 2.6rem; padding: 0 1.2rem; border-radius: 11px; background: var(--color-accent); color: var(--color-board); font: 600 0.84rem/1 var(--font-sans); }
 
 .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0.8rem; align-items: start; }

@@ -58,17 +58,7 @@ export function TractionStrip() {
           </div>
         ))}
       </dl>
-      <p className={styles.note}>
-        {t.lastTradeAt ? `Last trade ${ago(t.lastTradeAt)}. ` : ""}Read from chain
-        {t.creator ? (
-          <>
-            {" · "}
-            <a href={`https://solscan.io/account/${t.creator}`} target="_blank" rel="noreferrer">
-              verify on Solscan
-            </a>
-          </>
-        ) : null}
-      </p>
+      <p className={styles.note}>{t.lastTradeAt ? `Last trade ${ago(t.lastTradeAt)} · ` : ""}Trade from $1 USDC · Settled on Solana</p>
     </section>
   );
 }

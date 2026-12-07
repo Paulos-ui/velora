@@ -364,7 +364,25 @@ function Signed() {
     return (
       <div className={styles.gate}>
         <p>Sign in to see your balances, open positions, profit and loss, and every trade you&apos;ve made on Velora.</p>
-        <SignInButton className={styles.signIn} label="Sign in" />
+        <ul className={styles.preview}>
+          {[
+            ["Balances", "USDC and SOL in your own Solana wallet, ready to trade."],
+            ["Positions", "Every YES, NO and perp you hold, with live value and profit or loss."],
+            ["Claims", "Resolved markets you won, with a one-click claim."],
+            ["History", "Each trade with its price, size and on-chain receipt."],
+          ].map(([title, text]) => (
+            <li key={title}>
+              <b>{title}</b>
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+        <div className={styles.gateActions}>
+          <SignInButton className={styles.signIn} label="Sign in" />
+          <Link href="/markets" className={styles.browse}>
+            Browse markets
+          </Link>
+        </div>
       </div>
     );
   const wallet = wallets[0]?.address;

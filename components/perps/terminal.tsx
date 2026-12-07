@@ -214,7 +214,7 @@ function OrderPanel({
   const share = balance && balance > 0 ? Math.min(100, (c / balance) * 100) : 0;
   const invalid =
     c > 0 && c < limits.min
-      ? `Minimum collateral is $${limits.min}.`
+      ? `Jupiter's minimum collateral is ${limits.min}.`
       : c > limits.max
         ? `Velora caps collateral at $${limits.max} for now.`
         : balance != null && c > balance
