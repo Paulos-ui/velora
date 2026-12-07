@@ -33,11 +33,16 @@ export function TractionStrip() {
   }, []);
 
   if (!t || t.markets === 0) return null;
+  // Activity figures appear once there is activity to show; until then the strip shows the live markets and the proof link.
   const items = [
     { label: "Markets live", value: String(t.open) },
-    { label: "Traders", value: String(t.traders) },
-    { label: "Trades", value: String(t.trades) },
-    { label: "Volume", value: money(t.volumeUsd) },
+    ...(t.trades > 0
+      ? [
+          { label: "Traders", value: String(t.traders) },
+          { label: "Trades", value: String(t.trades) },
+          { label: "Volume", value: money(t.volumeUsd) },
+        ]
+      : []),
   ];
   return (
     <section className={styles.strip} aria-label="Velora on-chain activity">

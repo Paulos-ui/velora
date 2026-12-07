@@ -19,7 +19,7 @@
 .hero {
   position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
   /* Compact so the live market rail sits inside the first screen. */
-  padding: calc(72px + clamp(1.75rem, 6vh, 3.75rem)) clamp(1.1rem, 4vw, 3rem) clamp(1.5rem, 3.5vh, 2.25rem);
+  padding: calc(72px + clamp(0.75rem, 2.5vh, 1.75rem)) clamp(1.1rem, 4vw, 3rem) clamp(1rem, 2.5vh, 1.5rem);
 }
 /* One soft pool of green light behind the headline. */
 .hero::before {
@@ -34,12 +34,12 @@
 .badge b { color: var(--green); font-weight: 600; }
 .badgeDot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 .title {
-  position: relative; margin-top: 1.2rem; max-width: 15ch;
-  font: 500 clamp(2.6rem, 5.4vw, 4.6rem)/1.02 var(--font-sans); letter-spacing: -0.045em;
+  position: relative; margin-top: 1rem; max-width: 15ch;
+  font: 500 clamp(2.5rem, 4.8vw, 4.1rem)/1.02 var(--font-sans); letter-spacing: -0.045em;
   background: linear-gradient(180deg, #ffffff 30%, #9fb1a7 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.sub { position: relative; margin-top: 1.1rem; max-width: 38rem; font-size: clamp(1rem, 1.4vw, 1.2rem); line-height: 1.55; color: var(--muted); }
-.actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; margin-top: 1.6rem; }
+.sub { position: relative; margin-top: 0.9rem; max-width: 38rem; font-size: clamp(1rem, 1.4vw, 1.2rem); line-height: 1.55; color: var(--muted); }
+.actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; margin-top: 1.3rem; }
 .cta, .ghost {
   display: inline-flex; align-items: center; gap: 0.5rem; height: 2.85rem; padding: 0 1.4rem; border-radius: 999px; border: 0;
   font: 600 0.78rem/1 var(--font-sans); letter-spacing: 0.07em; text-transform: uppercase; text-decoration: none;
@@ -65,15 +65,15 @@
 @keyframes drift { to { transform: translateX(calc(-50% - 0.5rem)); } }
 .group { display: flex; gap: 1rem; }
 .card {
-  display: flex; flex-direction: column; width: clamp(15rem, 22vw, 18.5rem); border-radius: 22px; overflow: hidden;
+  display: flex; flex-direction: column; width: clamp(14rem, 19vw, 17rem); border-radius: 22px; overflow: hidden;
   background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: inherit;
   transition: transform 260ms var(--ease-out-soft), border-color 200ms;
 }
 .card:hover, .card:focus-visible { transform: translateY(-6px); border-color: rgb(0 255 106 / 0.4); }
-.cardMedia { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--surface-2); }
+.cardMedia { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface-2); }
 .cardImg { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 600ms var(--ease-out-soft); }
 .card:hover .cardImg { transform: scale(1.04); }
-.cardBody { display: flex; flex-direction: column; gap: 0.7rem; padding: 1rem 1.1rem 1.15rem; flex: 1; }
+.cardBody { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.85rem 1rem 1rem; flex: 1; }
 .cardVenue { font: 600 0.66rem/1 var(--font-sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .cardTitle { font: 600 1rem/1.3 var(--font-sans); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
 .cardOdds { display: flex; align-items: center; gap: 0.75rem; margin-top: auto; }

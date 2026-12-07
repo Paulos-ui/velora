@@ -1,4 +1,4 @@
-.page { max-width: 1240px; margin: 0 auto; padding: 7.2rem 0 5rem; }
-.head { display: grid; gap: 0.55rem; padding: 0 1rem 1.6rem; max-width: 640px; }
+.page { max-width: 1240px; margin: 0 auto; padding: 5.6rem 0 5rem; }
+.head { display: grid; gap: 0.55rem; padding: 0 1rem 1.2rem; max-width: 640px; }
 .head h1 { font: 600 clamp(1.6rem, 2.4vw, 1.95rem)/1.15 var(--font-sans); letter-spacing: -0.025em; color: #f3f7f4; }
 .head p { font-size: 0.95rem; line-height: 1.55; color: var(--color-muted); }
