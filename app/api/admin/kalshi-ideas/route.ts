@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { assets, realisedVolatility, spotPrices, type Asset } from "@/integrations/coingecko-data";
 import { dflowConfigured, dflowRows } from "@/integrations/venues/dflow";
+import { predictRows } from "@/integrations/venues/predict";
 import { categories, type Category } from "@/lib/board/types";
 import { adminWallets } from "@/lib/server/admin";
 import { rateLimit } from "@/lib/server/rate-limit";
@@ -31,8 +32,18 @@ const categoryMap: [RegExp, Category][] = [
 const toCategory = (c?: string | null): Category => categoryMap.find(([re]) => re.test(c ?? ""))?.[1] ?? "world";
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
 const day = 86_400_000;
-/** How many markets "Fill with live odds" suggests: about three per category at $1 each. */
+/** The board Velora aims for: about three markets per category. "Fill with live odds" tops it up to this. */
 const FILL = 20;
+
+/**
+ * World questions for when Kalshi's feed has none that close within a year (its world markets mostly run to 2030).
+ * Each has a public source that settles it.
+ */
+const worldFallback = [
+  "Will 2027 be the hottest year on record? | world | https://kalshi-public-docs.s3.amazonaws.com/series-images-webp/KXUSCLIMATE.webp | 35 | 2027-12-31 | Copernicus (C3S) global temperature report: YES if 2027 is the warmest year in its record",
+  "Will an 8.0+ magnitude earthquake hit anywhere in 2027? | world | https://kalshi-public-docs.s3.amazonaws.com/series-images-webp/KXEARTHQUAKEJAPAN.webp | 60 | 2027-12-31 | USGS earthquake catalog: YES if any quake of magnitude 8.0 or more occurs in 2027",
+];
+const questionOf = (line: string) => line.split(" | ")[0].trim().toLowerCase();
 
 type Idea = { line: string; category: Category; volume: number };
 
@@ -74,16 +85,30 @@ export async function GET(request: Request) {
       if (!cursor) break;
     }
 
-    // Busiest first, then take one from each category in turn so all seven are covered (about three each).
+    // Markets Velora already runs: skip their questions and fill the thinnest categories first.
+    const live = (await predictRows().catch(() => [])).filter((r) => r.byVelora);
+    const liveQuestions = new Set(live.map((r) => r.eventTitle.trim().toLowerCase()));
+    const have = new Map<Category, number>(categories.map((c) => [c, live.filter((r) => r.category === c).length]));
+    const want = live.length < FILL ? FILL - live.length : FILL;
+
+    // Busiest first within each category.
     const byCategory = new Map<Category, string[]>(categories.map((c) => [c, []]));
     // Coin price lines lead the crypto list, alternating BTC, ETH, SOL so the first picks are three different coins.
     const coins = await cryptoLines().catch((): string[] => []);
     const perCoin = ["BTC", "ETH", "SOL"].map((a) => coins.filter((l) => l.startsWith(`Will ${a} `)));
     for (let i = 0; perCoin.some((l) => l.length > i); i++) for (const list of perCoin) if (list[i]) byCategory.get("crypto")!.push(list[i]);
     for (const idea of ideas.sort((a, b) => b.volume - a.volume)) byCategory.get(idea.category)!.push(idea.line);
+    byCategory.get("world")!.push(...worldFallback);
+    for (const [c, list] of byCategory) byCategory.set(c, list.filter((l) => !liveQuestions.has(questionOf(l))));
+    // Each pick goes to the category with the fewest markets so far (live plus picked).
     const lines: string[] = [];
-    while (lines.length < FILL && [...byCategory.values()].some((l) => l.length))
-      for (const list of byCategory.values()) if (list.length && lines.length < FILL) lines.push(list.shift()!);
+    while (lines.length < want) {
+      const open = categories.filter((c) => byCategory.get(c)!.length);
+      if (!open.length) break;
+      const c = open.reduce((a, b) => (have.get(b)! < have.get(a)! ? b : a));
+      lines.push(byCategory.get(c)!.shift()!);
+      have.set(c, have.get(c)! + 1);
+    }
 
     // Keep a picture only if it actually loads, so no market goes live with a broken image.
     const checked = await Promise.all(
@@ -98,7 +123,7 @@ export async function GET(request: Request) {
       }),
     );
 
-    return Response.json({ lines: checked, observedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ lines: checked, live: live.length, observedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return failure(error, [], "Couldn't load live odds from Kalshi right now.");
   }

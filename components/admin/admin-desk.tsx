@@ -226,7 +226,10 @@ function BulkForm({ onDone }: { onDone: () => void }) {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? "Couldn't load live odds.");
       setText((t) => [t.trim(), ...(body.lines as string[])].filter(Boolean).join("\n"));
-      setIdeas({ loading: false, note: `Added ${body.lines.length} markets priced from Kalshi's live odds and CoinGecko. Remove any you don't want.` });
+      setIdeas({
+        loading: false,
+        note: `Added ${body.lines.length} new market${body.lines.length === 1 ? "" : "s"}${body.live ? ` to go with the ${body.live} already live, filling the thinnest categories first` : ""}. Remove any you don't want.`,
+      });
     } catch (e) {
       setIdeas({ loading: false, note: e instanceof Error ? e.message : "Couldn't load live odds." });
     }
