@@ -304,4 +304,4 @@ See [SECURITY.md](SECURITY.md) for the full model.
 - Charts by [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/).
 - Fonts: Anybody, Martian Mono and Geist, under the SIL Open Font License (`public/fonts`).
 
-Built by [@Paulos-ui](https://github.com/Paulos-ui). Follow [@veloraApp](https://x.com/veloraApp) on X.
+Built by [@Paulos-ui](https://github.com/Paulos-ui). Follow [@veloramarketxyz](https://x.com/veloramarketxyz) on X.

@@ -80,7 +80,7 @@ export function Close() {
           </nav>
           <nav aria-labelledby="footer-connect" className={styles.footerCol}>
             <h2 id="footer-connect">Connect</h2>
-            <a href="https://x.com/veloraApp" target="_blank" rel="noreferrer">
+            <a href="https://x.com/veloramarketxyz" target="_blank" rel="noreferrer">
               X (Twitter)
             </a>
             <a href="https://github.com/Paulos-ui" target="_blank" rel="noreferrer">

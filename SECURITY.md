@@ -17,4 +17,4 @@
 
 ## Reporting
 
-Please report issues privately to [@veloraApp](https://x.com/veloraApp) on X rather than in a public issue.
+Please report issues privately to [@veloramarketxyz](https://x.com/veloramarketxyz) on X rather than in a public issue.

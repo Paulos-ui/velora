@@ -36,7 +36,7 @@ const sections: Section[] = [
   ],
   [
     "Changes",
-    ["We may update these terms as the product changes. The date at the top shows the latest version. Questions: @veloraApp on X."],
+    ["We may update these terms as the product changes. The date at the top shows the latest version. Questions: @veloramarketxyz on X."],
   ],
 ];
 

@@ -35,7 +35,7 @@ const sections: Section[] = [
   [
     "Your choices",
     [
-      "You can unsubscribe from emails at any time with the link in each email. You can ask us to delete your account data; on-chain transactions cannot be deleted by anyone. To make a request, contact us on X at @veloraApp.",
+      "You can unsubscribe from emails at any time with the link in each email. You can ask us to delete your account data; on-chain transactions cannot be deleted by anyone. To make a request, contact us on X at @veloramarketxyz.",
     ],
   ],
 ];
