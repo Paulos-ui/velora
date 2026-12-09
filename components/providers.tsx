@@ -25,7 +25,8 @@ export function Providers({ children, appId }: { children: React.ReactNode; appI
         walletChainType: "solana-only" as const,
         showWalletLoginFirst: false,
         landingHeader: "Sign in to Velora",
-        logo: origin + "/signin-logo.svg",
+        // Site-relative, so the server render never points visitors' browsers at a local address.
+        logo: "/signin-logo.svg",
         loginMessage: "Trade Velora markets from your own wallet",
       },
       embeddedWallets: { solana: { createOnLogin: "users-without-wallets" as const }, showWalletUIs: true },
