@@ -38,7 +38,7 @@ export function ReceiptChapter() {
         </h2>
         <p className={styles.body}>
           When a floor expires, Velora reads CoinGecko&apos;s price at expiry and sets it beside the result PREDICT recorded on Solana. You can
-          check the number that paid you, or didn&apos;t.
+          check the number that paid you, or didn&apos;t. <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">Price data by CoinGecko</a>.
         </p>
       </div>
 

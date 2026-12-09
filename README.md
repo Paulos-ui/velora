@@ -28,6 +28,10 @@ People sign in with Google, email, X or the wallet they already use. Velora buil
 - [A PREDICT market page](#a-predict-market-page)
 - [Running the markets (admin)](#running-the-markets-admin)
 - [Meet Vee](#meet-vee)
+- [How CoinGecko API is used](#how-coingecko-api-is-used)
+- [How Solana is used](#how-solana-is-used)
+- [Screenshots](#screenshots)
+- [Built from 1 December](#built-from-1-december)
 - [Architecture](#architecture)
 - [Run it locally](#run-it-locally)
 - [Environment](#environment)
@@ -175,6 +179,43 @@ Vee is the small green bot in the corner of every page. It answers from the same
 | `prepare_ticket` | Draft a market or perps ticket that opens on screen, pre-filled, for the user to review. |
 
 Vee has no signing tool and no access to keys. It runs on any OpenAI-compatible provider (OpenAI, OpenRouter or Groq), rate-limited per user. It answers in short, plain sentences and says where each number came from.
+
+## How CoinGecko API is used
+
+CoinGecko answers the question a trader should ask before every crypto trade: **is this price fair?**
+
+| Where | What CoinGecko data does | Endpoint |
+| --- | --- | --- |
+| **Fair-price check on crypto market tickets** | For questions like "Will BTC be below $40,000 on Dec 31?", the ticket shows CoinGecko spot, 30-day realised volatility and a fair YES price beside the pool's YES price, then says in plain words which side is the better value. | `/simple/price`, `/coins/{id}/market_chart/range` |
+| **Settlement check** | Once a crypto market closes, its page shows CoinGecko's price at the close (16:00 UTC), which side that makes the winner, and whether the on-chain result matches. | `/coins/{id}/market_chart/range` |
+| **Opening prices** | The admin desk opens BTC, ETH and SOL price markets at a starting price set from CoinGecko spot and volatility, and each one resolves on CoinGecko's price. | `/simple/price`, `/coins/{id}/market_chart/range` |
+| **Floors** | Downside and upside markets priced against CoinGecko volatility, with a receipt of CoinGecko's price at expiry next to the on-chain result. | `/coins/{id}/market_chart/range` |
+| **Landing and perps cards** | 30-day candles and change for SOL, ETH and BTC. | `/coins/{id}/ohlc` |
+| **Vee** | Price, candle and Solana token-safety tools, each answer citing CoinGecko and the time. | `/simple/price`, `/coins/{id}/ohlc`, `/onchain/networks/solana/tokens/{mint}/info` |
+
+The fair price is a driftless lognormal estimate: P(YES) from spot, the target, time to close and CoinGecko 30-day realised volatility (`engines/fair-price.ts`, `services/fair-price.ts`, `GET /api/fair-price`). It is a reference, not advice, and the ticket says so. Every surface that shows CoinGecko data links back to CoinGecko.
+
+## How Solana is used
+
+- **PREDICT pm-AMM** (`GV1FMG…N16y`): Velora creates, seeds, trades, resolves and claims its markets with instructions the user's own wallet signs. Prices and quotes are read from the program's accounts.
+- **Jupiter Perpetuals** (`PERPHj…QJu`): long and short SOL, ETH and BTC, with positions decoded from their on-chain accounts.
+- **DFlow**: Kalshi markets as SPL tokens on Solana, traded in-app.
+- **Wallets**: Privy gives newcomers an embedded Solana wallet they can export; existing wallets connect directly. Velora never holds keys or signs for anyone.
+- **Proof**: every trade links to its transaction on Solscan, and the page reports a fill only after the transaction is confirmed.
+
+## Screenshots
+
+Real frames from a mainnet session (a 10-cent NO trade).
+
+| Markets | Ticket |
+| --- | --- |
+| ![Markets board](public/screenshots/board.jpg) | ![Trade ticket with live PREDICT quote](public/screenshots/ticket.jpg) |
+| **Filled on Solana** | **Perps** |
+| ![Filled with a Solscan link](public/screenshots/filled.jpg) | ![Jupiter perps desk](public/screenshots/perps.jpg) |
+
+## Built from 1 December
+
+This repository's history starts on 5 December 2026, and everything in it was built from then: the markets board and market pages, the PREDICT trade, claim and admin flows, Kalshi via DFlow, Jupiter perps and the chart, Floors, Vee, and the CoinGecko fair-price and settlement checks. `git log` shows each step.
 
 ## Architecture
 

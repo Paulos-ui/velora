@@ -35,7 +35,7 @@ const pattern = /^(SOL|ETH|BTC)\s*([+-]\d+(?:\.\d+)?)%\s*by\s+(.+)$/i;
 const priceAtCache = new Map<string, number | null>();
 
 /** CoinGecko price nearest to `at`, from a ±1h window (5-minute data). Historical, so cached forever. */
-async function priceAt(asset: Asset, atSec: number) {
+export async function priceAt(asset: Asset, atSec: number) {
   const key = `${asset}:${atSec}`;
   if (priceAtCache.has(key)) return priceAtCache.get(key)!;
   const points = await priceRange(asset, atSec - 3600, atSec + 3600);

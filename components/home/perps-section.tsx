@@ -18,7 +18,7 @@ export function PerpsSection() {
         </div>
       </div>
       <AssetCards />
-      <p className={styles.source}>Live price from Jupiter. 30-day change from CoinGecko.</p>
+      <p className={styles.source}>Live price from Jupiter. 30-day change: <a href="https://www.coingecko.com/" target="_blank" rel="noreferrer">price data by CoinGecko</a>.</p>
     </section>
   );
 }

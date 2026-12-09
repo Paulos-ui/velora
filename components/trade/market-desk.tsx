@@ -5,6 +5,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import { useWallets } from "@privy-io/react-auth/solana";
 import type { BoardRow } from "@/lib/board/types";
 import { venueLabel } from "@/lib/board/types";
+import { FairPriceCheck } from "./fair-price";
 import { FlowNote } from "./flow-note";
 import { PredictTicket, type Holdings, type Mode } from "./predict-ticket";
 import { TradeAction } from "./trade-action";
@@ -119,6 +120,7 @@ function LiveDesk({ row, initialSide, initialAmount }: { row: BoardRow; initialS
           onClaimed={refresh}
         />
       )}
+      <FairPriceCheck row={row} />
       {row.tradable ? (
         <PredictTicket key={ticketKey} row={row} initialSide={initialSide} initialAmount={mode === "sell" ? "" : initialAmount} mode={mode} onMode={setMode} holdings={holdings}>
           {(state) => <TradeAction row={row} state={state} onDone={refresh} />}
@@ -152,11 +154,20 @@ export function MarketDesk({ row, initialSide, initialAmount }: { row: BoardRow;
   if (row.venue === "predict" && configured) return <LiveDesk row={row} initialSide={initialSide} initialAmount={initialAmount} />;
   if (row.tradable && (row.venue === "predict" || row.venue === "dflow"))
     return (
-      <PredictTicket row={row} initialSide={initialSide} initialAmount={initialAmount}>
-        {(state) => <TradeAction row={row} state={state} />}
-      </PredictTicket>
+      <>
+        <FairPriceCheck row={row} />
+        <PredictTicket row={row} initialSide={initialSide} initialAmount={initialAmount}>
+          {(state) => <TradeAction row={row} state={state} />}
+        </PredictTicket>
+      </>
     );
-  if (row.venue === "predict") return <ClosedNote row={row} />;
+  if (row.venue === "predict")
+    return (
+      <>
+        <FairPriceCheck row={row} />
+        <ClosedNote row={row} />
+      </>
+    );
   return (
     <div className={styles.ticket}>
       <p className={styles.question}>Trade this on {venueLabel[row.venue]}</p>
