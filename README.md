@@ -40,6 +40,7 @@ People sign in with Google, email, X or the wallet they already use. Velora buil
 - [Safety limits](#safety-limits)
 - [Limitations](#limitations)
 - [Credits](#credits)
+- [License](#license)
 
 ## Why Velora
 
@@ -344,5 +345,11 @@ See [SECURITY.md](SECURITY.md) for the full model.
 - Sign-in by [Privy](https://www.privy.io/).
 - Charts by [TradingView Lightweight Charts](https://www.tradingview.com/lightweight-charts/).
 - Fonts: Anybody, Martian Mono and Geist, under the SIL Open Font License (`public/fonts`).
+
+## License
+
+Velora's own code is released under the [MIT License](LICENSE).
+
+Third-party files keep their own terms: the PREDICT and Jupiter files in `integrations/vendor`, and the fonts in `public/fonts` (SIL Open Font License). Logos and pictures of other projects belong to their owners. The Velora name and logo are not covered by the code license.
 
 Built by [@Paulos-ui](https://github.com/Paulos-ui). Follow [@veloramarketxyz](https://x.com/veloramarketxyz) on X.
