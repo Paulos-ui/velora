@@ -1,0 +1,9 @@
+node_modules
+.next
+.git
+.claude
+research
+docs
+.env*
+!.env.example
+*.log
