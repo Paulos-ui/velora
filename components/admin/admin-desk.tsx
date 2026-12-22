@@ -304,12 +304,23 @@ function BulkForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-type Funds = { resolved: boolean; winner: "yes" | "no" | null; lpShares: string; depositedMicroUsdc: string; yesRaw: string; noRaw: string };
+type Funds = {
+  resolved: boolean;
+  winner: "yes" | "no" | null;
+  lpShares: string;
+  depositedMicroUsdc: string;
+  yesRaw: string;
+  noRaw: string;
+  open: boolean;
+  poolMicroUsdc: string;
+  reserveMicroUsdc: number;
+  maxBuyMicroUsdc: { yes: number; no: number } | null;
+};
 const usd = (raw: string) => (Number(raw) / 1e6).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const shares = (raw: string) => (Number(raw) / 1e6).toFixed(2);
 
 /**
- * Getting the seed back: withdraw the liquidity into YES + NO tokens, redeem matched pairs for USDC,
+ * Adding liquidity while the market is open, and getting it back: withdraw the liquidity into YES + NO tokens, redeem matched pairs for USDC,
  * and after resolution claim the winning side. Each step is one transaction the admin's wallet signs.
  */
 function FundsPanel({ market }: { market: string }) {
@@ -317,6 +328,7 @@ function FundsPanel({ market }: { market: string }) {
   const { getAccessToken } = usePrivy();
   const [funds, setFunds] = useState<Funds | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [add, setAdd] = useState("");
   const wallet = flow.wallet?.address;
 
   const load = useCallback(async () => {
@@ -339,6 +351,17 @@ function FundsPanel({ market }: { market: string }) {
     if (flow.stage.name === "done") load();
   }, [flow.stage.name, load]);
 
+  const addAmount = Number(add) || 0;
+  const addLiquidity = () => {
+    if (!window.confirm(`Add ${usd(String(addAmount * 1e6))} of your own USDC to this pool? Liquidity loses value as the market nears its close, and you may not get it all back.`)) return;
+    flow.run({
+      orderUrl: "/api/admin/recover",
+      order: { market, step: "add", amountUsdc: add },
+      confirmUrl: "/api/admin/markets/confirm",
+      confirm: () => ({ kind: "recover", market }),
+    });
+  };
+
   const step = (name: "withdraw" | "redeem" | "claim") =>
     flow.run({ orderUrl: "/api/admin/recover", order: { market, step: name }, confirmUrl: "/api/admin/markets/confirm", confirm: () => ({ kind: "recover", market }) });
 
@@ -348,8 +371,30 @@ function FundsPanel({ market }: { market: string }) {
   const yes = BigInt(funds.yesRaw);
   const no = BigInt(funds.noRaw);
   const pairs = yes < no ? yes : no;
+  const tightest = funds.maxBuyMicroUsdc ? Math.min(funds.maxBuyMicroUsdc.yes, funds.maxBuyMicroUsdc.no) : 0;
+  const after = funds.reserveMicroUsdc > 0 ? tightest * (1 + (addAmount * 1e6) / funds.reserveMicroUsdc) : 0;
   return (
     <div className={styles.funds}>
+      {funds.open && (
+        <>
+          <span>
+            Pool worth {usd(funds.poolMicroUsdc)} now. Largest easy trade: {usd(String(tightest))}
+            {addAmount > 0 && after > 0 ? `. After adding ${usd(String(addAmount * 1e6))}: about ${usd(String(after))}` : ""}.
+          </span>
+          <div className={styles.actions}>
+            <input
+              inputMode="decimal"
+              aria-label="USDC to add to this pool"
+              placeholder="USDC to add"
+              value={add}
+              onChange={(e) => setAdd(e.target.value.replace(/[^\d.]/g, "").slice(0, 9))}
+            />
+            <button type="button" disabled={flow.busy || addAmount < 1} onClick={addLiquidity}>
+              Add liquidity
+            </button>
+          </div>
+        </>
+      )}
       <span>
         Seeded {usd(funds.depositedMicroUsdc)} · {lp ? "liquidity still in the pool" : "liquidity withdrawn"} · you hold {shares(funds.yesRaw)} YES and{" "}
         {shares(funds.noRaw)} NO
@@ -408,7 +453,7 @@ function ResolveRow({ m, onDone }: { m: AdminMarket; onDone: () => void }) {
           </>
         )}
         <button type="button" aria-expanded={showFunds} onClick={() => setShowFunds((v) => !v)}>
-          {showFunds ? "Hide funds" : "Get funds back"}
+          {showFunds ? "Hide liquidity" : "Liquidity"}
         </button>
       </div>
       <StageNote stage={flow.stage} done="Resolved on-chain." />

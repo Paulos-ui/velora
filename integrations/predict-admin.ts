@@ -3,6 +3,8 @@ import { randomInt } from "node:crypto";
 import { ComputeBudgetProgram, PublicKey, TransactionMessage, VersionedTransaction, type TransactionInstruction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { connectPredict } from "./predict";
+import { marketState, quoteSwap } from "./vendor/pm-amm-helpers";
+import { largestBuy } from "@/engines/pool-depth";
 
 export class AdminRejected extends Error {}
 
@@ -47,6 +49,23 @@ export async function buildCreateMarket(p: { authority: string; question: string
   return { ...(await unsigned(authority, instructions)), market: market.toBase58() };
 }
 
+/** Adds USDC to an open market the admin wallet owns. PREDICT scales the pool up and keeps its price. */
+export async function buildAddLiquidity(p: { authority: string; market: string; amountRaw: bigint }) {
+  if (p.amountRaw < 1_000_000n || p.amountRaw > maxSeedMicroUsdc) throw new AdminRejected("Add between $1 and $50,000.");
+  const authority = new PublicKey(p.authority);
+  const market = new PublicKey(p.market);
+  const { client, collateral, verify } = connectPredict();
+  const [account] = await Promise.all([client.fetchMarket(market), verify]);
+  if (!account) throw new AdminRejected("That market doesn't exist.");
+  if (!account.authority.equals(authority)) throw new AdminRejected("Only the wallet that created this market can add to it here.");
+  if (account.resolved || account.endTs.toNumber() <= Math.floor(Date.now() / 1000) + 3600) throw new AdminRejected("This market has closed or is about to.");
+  return unsigned(authority, [
+    ComputeBudgetProgram.setComputeUnitLimit({ units: heavyUnits }),
+    createAssociatedTokenAccountIdempotentInstruction(authority, getAssociatedTokenAddressSync(collateral, authority, true), authority, collateral),
+    await client.ix.depositLiquidity({ signer: authority, market, amount: p.amountRaw, collateralMint: collateral }),
+  ]);
+}
+
 /** Resolves a market the admin wallet owns. Only the market's authority can sign this. */
 export async function buildResolveMarket(p: { authority: string; market: string; side: "yes" | "no" }) {
   const authority = new PublicKey(p.authority);
@@ -88,8 +107,20 @@ export async function adminFunds(market: string, owner: string) {
   if (!account) throw new AdminRejected("That market doesn't exist.");
   const [yes, no] = await Promise.all([heldRaw(o, client.yesMint(m)), heldRaw(o, client.noMint(m))]);
   const winner = account.winningSide === 1 ? ("yes" as const) : account.winningSide === 2 ? ("no" as const) : null;
+  const state = marketState(account);
+  const open = !state.resolved && !state.expired;
   return {
     market,
+    open,
+    poolMicroUsdc: open ? String(Math.floor(state.x * state.price + state.y * (1 - state.price))) : "0",
+    // A deposit grows the pool by deposit / larger reserve, which is how PREDICT keeps the price in place.
+    reserveMicroUsdc: open ? Math.max(state.x, state.y) : 0,
+    maxBuyMicroUsdc: open
+      ? {
+          yes: largestBuy((raw) => quoteSwap(account, "usdcToYes", raw).out, state.price),
+          no: largestBuy((raw) => quoteSwap(account, "usdcToNo", raw).out, 1 - state.price),
+        }
+      : null,
     resolved: Boolean(account.resolved),
     winner,
     lpShares: lp ? lp.shares.toString() : "0",

@@ -4,6 +4,7 @@ import {PmAmmClient} from "@pm-amm/sdk";
 import {i80f48ToNumber,priceFromReserves} from "@pm-amm/sdk/math";
 import {marketState,quoteSwap,minOutput} from "./vendor/pm-amm-helpers";
 import {solanaMainnet} from "./network";
+import {largestBuy} from "@/engines/pool-depth";
 
 export const publishedPredictProgram = "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y";
 export function connectPredict() {
@@ -58,9 +59,11 @@ export async function predictQuote(id:string, side:"yes"|"no", action:"buy"|"sel
   const quote=quoteSwap(account,direction,Number(raw),timestamp);
   const minimum=minOutput(quote,50);
   if(!Number.isSafeInteger(quote.out)||!Number.isSafeInteger(quote.fee)||minimum<=0)throw new Error("This size has no usable quote.");
+  const suggestedMax=action==="buy"?largestBuy(amount=>quoteSwap(account,direction,amount,timestamp).out,side==="yes"?state.price:1-state.price):null;
   return {id,program:programId.toBase58(),cluster:solanaMainnet.cluster,side,action,inputRaw:String(raw),
     estimatedOutputRaw:String(quote.out),minimumOutputRaw:String(minimum),feeMicroUsdc:String(quote.fee),slippageBps:50,
     capitalAtRiskMicroUsdc:action==="buy"?String(raw):null,
+    suggestedMaxMicroUsdc:suggestedMax==null?null:String(suggestedMax),
     observedAt:new Date(timestamp*1000).toISOString(),refreshAfter:new Date((timestamp+10)*1000).toISOString(),
     authority:account.authority.toBase58(),method:"Spark time-accrued fee-aware SDK reference estimate; an exact signed intent must still be simulated."};
 }

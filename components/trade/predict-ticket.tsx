@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { quickAmounts } from "@/engines/pool-depth";
 import { cents } from "@/lib/board/format";
 import type { BoardRow } from "@/lib/board/types";
 import styles from "./ticket.module.css";
@@ -10,11 +11,14 @@ type Quote = {
   minimumOutputRaw: string;
   feeMicroUsdc: string;
   slippageBps: number | null;
+  /** Largest buy this pool takes without a large price move. PREDICT buys only. */
+  suggestedMaxMicroUsdc?: string | null;
   observedAt: string;
 };
 
 const usdc = (raw: string | number) => Number(raw) / 1e6;
 const money = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
+const stake = (n: number) => (n < 1 ? `${Math.round(n * 100)}¢` : `$${Number.isInteger(n) ? n : n.toFixed(2)}`);
 
 export const impactWarnAt = 0.05;
 export const impactBlockAt = 0.25;
@@ -54,6 +58,9 @@ export function PredictTicket({
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [poolMax, setPoolMax] = useState<number | null>(null);
+  // Until someone picks an amount, the ticket may lower its default to one the pool can fill.
+  const [picked, setPicked] = useState(false);
   const kalshi = row.venue === "dflow";
   const selling = mode === "sell" && !kalshi;
   const owned = holdings ? holdings[side] : null;
@@ -75,6 +82,7 @@ export function PredictTicket({
         const body = await response.json();
         if (!response.ok) throw new Error(body.error ?? "Quote unavailable");
         setQuote(body);
+        setPoolMax(body.suggestedMaxMicroUsdc != null ? usdc(body.suggestedMaxMicroUsdc) : null);
         setError(null);
       } catch (e) {
         if (!controller.signal.aborted) {
@@ -102,10 +110,22 @@ export function PredictTicket({
   const impact =
     avg != null && board ? (selling ? Math.max(0, 1 - avg / (board * 0.98)) : Math.max(0, avg / (board * (kalshi ? 1 : 1.02)) - 1)) : null;
   const blocked = impact != null && impact > impactBlockAt;
+  const fits = !selling && poolMax != null && poolMax > 0 ? poolMax : null;
+
+  useEffect(() => {
+    if (blocked && !picked && fits != null && fits < input) setAmount(String(fits));
+  }, [blocked, picked, fits, input]);
+
+  const pick = (value: string) => {
+    setPicked(true);
+    setAmount(value);
+  };
+
   const state: TicketState = { side, mode: selling ? "sell" : "buy", amount: input, quote, impact, blocked };
 
   const switchMode = (m: Mode) => {
     onMode?.(m);
+    setPicked(false);
     setQuote(null);
     setAmount(m === "sell" ? (owned && owned > 0 ? (Math.floor(owned * 100) / 100).toString() : "") : "1");
   };
@@ -141,15 +161,15 @@ export function PredictTicket({
         </span>
         <span className={styles.amountField}>
           {!selling && <span aria-hidden="true">$</span>}
-          <input inputMode="decimal" value={amount} placeholder="0" onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, "").slice(0, 9))} aria-describedby="ticket-note" />
+          <input inputMode="decimal" value={amount} placeholder="0" onChange={(e) => pick(e.target.value.replace(/[^\d.]/g, "").slice(0, 9))} aria-describedby="ticket-note" />
           <span className={styles.unit}>{selling ? "shares" : "USDC"}</span>
         </span>
       </label>
       {!selling && (
         <div className={styles.quick}>
-          {[1, 5, 10, 25].map((n) => (
-            <button key={n} type="button" onClick={() => setAmount(String(n))} aria-pressed={amount === String(n)}>
-              ${n}
+          {quickAmounts(fits).map((n) => (
+            <button key={n} type="button" onClick={() => pick(String(n))} aria-pressed={amount === String(n)}>
+              {n === fits && fits < 25 ? `Max ${stake(n)}` : stake(n)}
             </button>
           ))}
         </div>
@@ -198,7 +218,7 @@ export function PredictTicket({
       <p id="ticket-note" className={styles.note} role={error || blocked ? "alert" : undefined}>
         {error ??
           (blocked
-            ? `This size moves the price ${(impact! * 100).toFixed(0)}%. Lower the amount: thin markets punish large orders.`
+            ? `This size moves the price ${(impact! * 100).toFixed(0)}%. ${fits != null ? `This pool takes up to about ${stake(fits)} at a time right now.` : "Lower the amount: thin markets punish large orders."}`
             : impact != null && impact > impactWarnAt
               ? `Heads up: this order moves the price ${(impact * 100).toFixed(1)}% in a thin market.`
               : null) ??

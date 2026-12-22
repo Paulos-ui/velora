@@ -155,7 +155,9 @@ Only the question is required. Up to 40 lines per batch; each market is created 
 
 **To resolve:** after the close, choose **Resolve YES** or **Resolve NO** on `/admin`. Your wallet signs the resolution, it's recorded on-chain, and holders of the winning side can redeem.
 
-**Getting the seed back:** each market under "Your markets" has **Get funds back**:
+**Adding liquidity:** open **Liquidity** on a market under "Your markets". It shows what the pool is worth now, the largest easy trade, and an estimate of that trade size after you add more. Your wallet signs the deposit, and PREDICT keeps the price where it was.
+
+**Getting the seed back:** the same panel has two more steps:
 
 1. **Withdraw liquidity** burns your LP shares, with any accrued residuals, into YES and NO tokens.
 2. Before resolution, **Redeem pairs** turns matched YES + NO back into USDC. After resolution, **Claim winnings** pays $1 for each winning token.
@@ -302,7 +304,7 @@ Names only. Values go in `.env.local`, which git ignores, or in Vercel's environ
 ## Testing and verification
 
 ```bash
-npm test             # unit tests: floor pricing, amounts, formatting
+npm test             # unit tests: floor pricing, pool depth, amounts, formatting
 npm run check        # TypeScript, strict
 npm run build        # production build
 ```
