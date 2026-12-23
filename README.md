@@ -62,7 +62,7 @@ Velora puts them first:
 | Surface | Route | What it does |
 | --- | --- | --- |
 | Landing | `/` | Live markets in the hero, how a trade works in three panels, perps, settlement receipts, FAQ and newsletter. |
-| Markets | `/markets` | Picture cards for every live market: Kalshi markets via DFlow, Velora's own and other PREDICT markets. Search, filter by source and category, and tap YES or NO to open the ticket. |
+| Markets | `/markets` | Picture cards for every live market: Velora's own and other PREDICT markets, plus Kalshi markets when a DFlow key is set. Search, filter by source and category, and tap YES or NO to open the ticket. |
 | Market page | `/markets/predict/[id]` | Question, description, resolution source, close time and a live quote ticket with a price-impact guard. |
 | Perps | `/perps/SOL` · `ETH` · `BTC` | Market picker with live 24h change, volume, high/low, borrow rates and free liquidity from Jupiter. A trading chart (1m to 1D candles with volume, moving averages, Bollinger Bands, VWAP, RSI and MACD panes, trend-line, horizontal-line and measure tools, log and percent scales, PNG export, full screen), an order panel (Long/Short, collateral with a leverage pill, % of balance), and Positions, Orders and History beside an account card. |
 | Floors | `/floors` | Downside markets on SOL, ETH and BTC, each with a fair price. Settled floors show a receipt: CoinGecko's price at expiry beside the on-chain result. |
@@ -116,6 +116,8 @@ Closed and resolved markets leave the board, but their pages stay open so holder
 Velora's own activity (open markets, traders, trades and USDC volume across every market created by the admin wallet, read from Solana and refreshed at most every two minutes) is available to the team at `/api/traction`. It is not shown on the public pages. Velora's admin wallets are not counted as traders.
 
 ## Kalshi markets via DFlow
+
+> **Not switched on at veloramarket.xyz.** This needs a DFlow API key with prediction-market access, which the live site does not have. Without one, the board shows no Kalshi markets.
 
 DFlow tokenises Kalshi markets as SPL tokens on Solana. Velora lists active Kalshi events (with their pictures) from DFlow's metadata API and trades them in-app:
 
@@ -202,7 +204,7 @@ The fair price is a driftless lognormal estimate: P(YES) from spot, the target, 
 
 - **PREDICT pm-AMM** (`GV1FMG…N16y`): Velora creates, seeds, trades, resolves and claims its markets with instructions the user's own wallet signs. Prices and quotes are read from the program's accounts.
 - **Jupiter Perpetuals** (`PERPHj…QJu`): long and short SOL, ETH and BTC, with positions decoded from their on-chain accounts.
-- **DFlow**: Kalshi markets as SPL tokens on Solana, traded in-app.
+- **DFlow** (optional, off on the live site): Kalshi markets as SPL tokens on Solana, traded in-app.
 - **Wallets**: Privy gives newcomers an embedded Solana wallet they can export; existing wallets connect directly. Velora never holds keys or signs for anyone.
 - **Proof**: every trade links to its transaction on Solscan, and the page reports a fill only after the transaction is confirmed.
 
